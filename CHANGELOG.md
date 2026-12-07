@@ -1,0 +1,23 @@
+# Change history
+
+## 0.8.39 — preparation candidate, 2026-12-07
+
+- Harden local authorization and signed-policy validation.
+- Replace two private Nextcloud Core references with public API equivalents.
+- Prepare confidential security reporting and update qualification notes.
+- Not a signed App Store release.
+
+## 0.8.38 — preparation snapshot (2026-12-06)
+
+- Transparent matching white/black app symbols with stronger small-size geometry.
+- Nextcloud-generated themed favicon and normal asset URLs; removed the JavaScript favicon override.
+- Settings use the black symbol; action icons use Core assets and theme-aware foregrounds.
+- Removed a deployment-specific default URL from the optional external policy settings.
+- Updated product metadata and declared Nextcloud range to 32–35; see the narrower actual verification in REQUIREMENTS.md.
+- Added user/admin documentation and reproducible source inventory.
+
+This is not a public release announcement.
+
+## Earlier development milestones
+
+0.8.37 adjusted note editor width. 0.8.36 placed images within note text; 0.8.35 improved image overlays; 0.8.34 introduced stored note images. 0.8.33 refined mail formatting; 0.8.32 handled inline images in replies/forwards; 0.8.31 added favourites. These are development history entries, not claims of past App Store releases.
