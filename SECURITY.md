@@ -4,7 +4,7 @@
 
 Do **not** report security vulnerabilities in public GitHub issues, discussions or pull requests. Please provide only the data needed to reproduce the problem; do not include passwords, private keys or real customer records. Reports may be written in **German or English**.
 
-Our primary channel is **[GitHub Private Vulnerability Reporting](https://github.com/Bacaloo/Team4All/security/advisories/new)**: open this repository's Security tab and choose **Report a vulnerability**. Private reporting is enabled and its entry point has been verified. A GitHub account is required. End-to-end notification delivery is still being verified; if you do not receive an acknowledgement, please use the email channel below.
+Our primary channel is **[GitHub Private Vulnerability Reporting](https://github.com/Bacaloo/Team4All/security/advisories/new)**: open this repository's Security tab and choose **Report a vulnerability**. Private reporting is enabled, and end-to-end notification delivery has been verified. A GitHub account is required. If you do not receive an acknowledgement within three working days, please use the email channel below.
 
 The central Bacaloo security mailbox **[security@bacaloo.com](mailto:security@bacaloo.com)** is an **active confidential alternative**, including for people without a GitHub account. Its setup and external reachability were confirmed on 7 December 2026.
 
@@ -22,4 +22,4 @@ Configured IMAP/SMTP services receive the mail traffic needed for their operatio
 
 There is an existing optional external policy integration. It is disabled by absence of a complete configuration; there is no preselected remote server. If configured, requests send the instance identifier, application ID and hashes of selected program files, authenticated with the configured token. Use an operator-controlled HTTPS endpoint; the current configuration form does not enforce HTTPS. The token is stored in Nextcloud application configuration and must be protected with the database and backups. Local Team4All authorization is always required in this candidate. Signed responses can additionally restrict access, including when a usable policy is unavailable. This is separate from ordinary Nextcloud file/address-book permissions.
 
-The preparation checks are not a full security audit. A scoped isolated clean-install and access-boundary check has been completed. Cross-app API qualification, comprehensive authorization review and verification of GitHub private-report notifications remain release-qualification work. Report data should contain only the minimum needed to reproduce a defect.
+The preparation checks are not a full security audit. A scoped isolated clean-install and access-boundary check has been completed. Cross-app API qualification and comprehensive authorization review remain release-qualification work. Report data should contain only the minimum needed to reproduce a defect.
