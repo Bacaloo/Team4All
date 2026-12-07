@@ -77,7 +77,7 @@
     "lib/Service/ContactTrashService.php": "ce2158d6b364b9ff3796836d3511a6620b525928cbf5f4ac039f7c4c661c0821",
     "lib/Service/DocumentAutoObjectAssignmentService.php": "9178e12b0f9ab710fdcd93805750816045337f32a96f4e00f928c134766c724c",
     "lib/Service/DocumentAutoObjectAssignmentStatusService.php": "f8fb9391fa4e0511ff60ccf3cb3bb5953d1ffe307cc9744d28db678f62aec454",
-    "lib/Service/DocumentReferenceService.php": "ce39bdaceef284ef95a2ed8fb43a1923b7a201fa2d37b46f3548e5dcaaede77f",
+    "lib/Service/DocumentReferenceService.php": "08a1e30a1f405f4cb201a3ff87a7f95900254717c7e2a6686a3822772ea8f44b",
     "lib/Service/DocumentReferenceSyncService.php": "883cf50bdad390691382cf69520b9ad7d06bcef88a95793ad18b2f94a9ce2036",
     "lib/Service/DocumentSyncStatusService.php": "3d1f25e2d2935c020dffa9edd2b176418fbfe0f593a27e36871841cd8c7f55e2",
     "lib/Service/DocumentTemplateService.php": "2439bda83e38b50b8caa8569041a274f4f8365556f6e0d5d43ca2702aeda3679",
@@ -89,7 +89,7 @@
     "lib/Service/IntegrityReportService.php": "3446c25ed937d546c8ff1c8ba79050963bb0210793f519d7abfa7e556216099d",
     "lib/Service/MailDocumentImportService.php": "4b70a4dfa29b2c268dd4663c561117ed2242af2355fe56b2a0ffc7c11c26f03c",
     "lib/Service/MailHtmlService.php": "cc1c83cd38c45acf7f03cbe2436cc8f4a3dd7de5782a3011da4af60bdd6d93bd",
-    "lib/Service/MailReferenceService.php": "ac3a32f137dff440c23a1583611441d8b75c2da1b01157bf12aa60238c4d2a5e",
+    "lib/Service/MailReferenceService.php": "f16df2000315bcda1c551228b4700fcf4102c8d7386836d8761f3b6e44e0c8d5",
     "lib/Service/MailReplyService.php": "e362cbed4d9855c5ee860fe74415d684ad0b5a361a524cac8b3d4fc99fdfcca3",
     "lib/Service/MailSettingsService.php": "a209b38fee8c32084da5243c1e83fb041f55de81ecbd345753c0cb09d38a99e3",
     "lib/Service/NoteImagePosition.php": "f673dbdf6d4a458e97b9367939aae610083340aa6591bd315dc334efce3ef3f1",
@@ -110,10 +110,10 @@
     "templates/admin.php": "401308c60cccd9cef01b757d9066e0a7ad215472d8dc226ecb3bb5476fdd17fc",
     "templates/contacts_missing.php": "d70ee7677c56b807d53fea52993cee071937c4c8591d150ec19b7c84a6683b3f",
     "templates/mail_original.php": "00978f0bfeca93e5e86209a8272a5eca715e5a854e3b57b3022589cbc607824f",
-    "templates/main.php": "71b5b99229f7efc1b47851a4b1235cedb0f691704ccdd5d5cf2a063468469f75",
+    "templates/main.php": "42f21bde03649c62b72563e59a224d5d1311839c7fb727fd7de1735fdb34fd0e",
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "d113fc6575e1e7fb23d4e3cdacfcad9f300d8b47",
+  "sourceCommit": "81bdc6ca625a8190fe04127bb8d28731025e7b87",
   "version": "0.8.39"
 }

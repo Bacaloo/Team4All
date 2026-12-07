@@ -1,5 +1,9 @@
 # Team4All
 
+<p align="center"><img src="docs/branding/team4all-logo-768.png" alt="Team4All product logo" width="360"></p>
+
+[Product artwork and provenance](docs/branding/README.md)
+
 Team4All is an integrated workspace for teams using Nextcloud. It connects people and organisations in CardDAV address books with documents, mail, shared notes and favourites. Users can work from the contact context instead of repeatedly finding the same information in separate applications.
 
 Nextcloud provides the underlying files, sharing, address books and connected applications. Team4All adds the relationships and workflows between them; it does not replace these applications.

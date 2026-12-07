@@ -17,3 +17,5 @@ Das Setup erstellt eine Nextcloud-Benutzergruppe und provisioniert Kontaktkatego
 Empfehlung zur Pflege: Die englischen Anleitungen sind die gemeinsame fachliche Grundlage; diese deutsche Einstiegshilfe verlinkt darauf, statt alle Tabellen doppelt zu führen. Eine vollständige deutsche Übersetzung kann nach Bestätigung der Sprachstruktur ergänzt werden.
 
 Eine isolierte Neuinstallation auf Nextcloud 35.0.3 mit PHP 8.4.25 und SQLite wurde mit synthetischen Daten geprüft, einschließlich des anschließenden Upgrades von 0.8.38 auf Kandidat 0.8.39. Dies belegt keine vollständige Unterstützung von Nextcloud 32–35. Für diesen Vorbereitungsstand das helle Theme verwenden: Im Dark Mode bestehen noch erhebliche Textkontrastprobleme in Teilen der Fachoberfläche. Sicherheitslücken bitte niemals in öffentlichen Issues melden; den aktuellen Status der vertraulichen Meldewege beschreibt die [Sicherheitsrichtlinie](../../SECURITY.md).
+
+Das freigegebene [Team4All-Produktlogo und seine Herkunft](../branding/README.md) sind getrennt von den technischen Nextcloud-Anwendungssymbolen dokumentiert.

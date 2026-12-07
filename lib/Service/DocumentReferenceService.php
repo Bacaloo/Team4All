@@ -329,7 +329,7 @@ class DocumentReferenceService {
 		if (!$documentsFolder instanceof Folder) {
 			return [
 				'created' => false,
-				'message' => 'Der T4A-Dokumentordner konnte nicht geöffnet werden.',
+				'message' => 'Der Team4All-Dokumentordner konnte nicht geöffnet werden.',
 			];
 		}
 
@@ -457,7 +457,7 @@ class DocumentReferenceService {
 		if (!$documentsFolder instanceof Folder) {
 			return [
 				'created' => false,
-				'message' => 'Der T4A-Dokumentordner konnte nicht geöffnet werden.',
+				'message' => 'Der Team4All-Dokumentordner konnte nicht geöffnet werden.',
 			];
 		}
 

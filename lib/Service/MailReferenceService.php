@@ -134,7 +134,7 @@ class MailReferenceService {
 		if (!$emailsFolder instanceof Folder) {
 			return [
 				'created' => false,
-				'message' => 'Der T4A-Mailordner konnte nicht geöffnet werden.',
+				'message' => 'Der Team4All-Mailordner konnte nicht geöffnet werden.',
 			];
 		}
 

@@ -499,7 +499,7 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 	<div id="team4all-document-import-dialog" class="team4all-group-dialog" hidden>
 		<div class="team4all-group-dialog__surface team4all-document-dialog__surface">
 			<h3>Dokument einfügen</h3>
-			<p class="team4all-group-dialog__label">Die Datei wird in den T4A-Dokumentordner kopiert und nach den T4A-Regeln benannt.</p>
+			<p class="team4all-group-dialog__label">Die Datei wird in den Team4All-Dokumentordner kopiert und nach den Team4All-Regeln benannt.</p>
 			<div id="team4all-document-import-message" class="team4all-document-dialog__selection" hidden></div>
 			<div class="team4all-document-dialog__section">
 				<label class="team4all-group-dialog__field team4all-document-dialog__field">
