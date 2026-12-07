@@ -4,9 +4,9 @@
 
 Do **not** report security vulnerabilities in public GitHub issues, discussions or pull requests. Please provide only the data needed to reproduce the problem; do not include passwords, private keys or real customer records. Reports may be written in **German or English**.
 
-Our intended primary channel is **GitHub Private Vulnerability Reporting**: open this repository's Security tab and choose **Report a vulnerability**. This feature will be activated immediately after the repository becomes public, and delivery of its notifications will be checked. Until that activation has been verified, this document does not claim that the channel is available.
+Our primary channel is **[GitHub Private Vulnerability Reporting](https://github.com/Bacaloo/Team4All/security/advisories/new)**: open this repository's Security tab and choose **Report a vulnerability**. Private reporting is enabled and its entry point has been verified. A GitHub account is required. End-to-end notification delivery is still being verified; if you do not receive an acknowledgement, please use the email channel below.
 
-The central Bacaloo security mailbox **[security@bacaloo.com](mailto:security@bacaloo.com)** is an **active confidential reporting channel**, including for people without a GitHub account. Its setup and external reachability were confirmed on 7 December 2026. Until GitHub Private Vulnerability Reporting is activated and verified, please use this email address.
+The central Bacaloo security mailbox **[security@bacaloo.com](mailto:security@bacaloo.com)** is an **active confidential alternative**, including for people without a GitHub account. Its setup and external reachability were confirmed on 7 December 2026.
 
 We aim to acknowledge reports within **three working days**. Assessment and remediation depend on severity, impact and available mitigations. We coordinate disclosure with the reporter so that affected users can receive protection before technical exploit details become public. There is currently **no bug-bounty programme** and no promised monetary reward.
 
