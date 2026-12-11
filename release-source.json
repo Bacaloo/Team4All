@@ -2,12 +2,12 @@
   "app": "team4all",
   "files": {
     "LICENSES/AGPL-3.0-or-later.md": "e759409d48ed8c7d1710186d8180a602bd81bfe1d7cb6713c780e761534648c9",
-    "appinfo/info.xml": "e1f1df0ec6a6c15e1e9c1b0cb3f37869cd36cd48415afef1ba6db80e723dff41",
+    "appinfo/info.xml": "cf8e496e0bae260898c3def768bf43a4c77b27e395a8ae11dbac36ecc082f2e1",
     "appinfo/routes.php": "57983da9aa1a016135ee61a3ce296d2ffd21f92af3e97aad4016091c99a43d22",
     "css/main.css": "85d9474e368a6db3b8a37623b86240772f14d2b613a725ca2065e09f506c25ec",
     "img/app-dark.svg": "b0d903b29d23af132b9c12785d42b5a04ddee5d22dd5c8fae868e188e9fbf1b6",
     "img/app.svg": "fc52b5e57c9ad970aceac43f6d4f109c86de0bd4a7046b2eb78b492840014ccb",
-    "js/main.js": "7e03323467454936135a04fcccfe77f2c80974830a8d2646bf175f7a1ef627f9",
+    "js/main.js": "fd3638106af1757600851684b51e6b8f20e1049becb1dcb632aaa3697306131a",
     "js/note-images.js": "619d2eed1943cdacabc7f8659308f0e77a1e422b88f86420fc8ec85a5bd59f2f",
     "js/personal.js": "600a8875a2ba7815c9cc6df327decf2b03d0a78abcf2c71a08aa528d4b5dc9dc",
     "lib/AppInfo/Application.php": "3eb177104ee54a3b6b7678bbb4c0e9f50f7c10d1cb77ce3787420325dbb29af3",
@@ -114,6 +114,6 @@
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "5a58822e6af086365f9674bce9dc00b7fdc4225a",
-  "version": "0.8.42"
+  "sourceCommit": "14b8a0cf48f6cdcb8cbaab4b10b1bce07df614be",
+  "version": "0.8.43"
 }

@@ -6046,6 +6046,7 @@
             });
         };
         const load = async (append = false) => {
+            if (recipientToken(input).query === '') { hide(); return; }
             if (append && more.getAttribute('aria-busy') === 'true') return;
             controller?.abort(); controller = new AbortController();
             const current = ++revision;
@@ -6073,6 +6074,7 @@
             }
         };
         const schedule = () => {
+            if (recipientToken(input).query === '') { hide(); return; }
             clearTimeout(timer); controller?.abort(); revision++;
             render(); more.hidden = true;
             popup.hidden = false; input.setAttribute('aria-expanded', 'true');
