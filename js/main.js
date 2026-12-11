@@ -353,6 +353,7 @@
     let contactLoadMoreInProgress = false;
     const contactPageSize = 100;
     const knownDocumentContactOptions = new Map();
+    const knownContactTriggers = new Map();
     const contactOptionSearches = new Map();
     let collectionItems = [];
     let collectionReminderDue = false;
@@ -693,6 +694,8 @@
             }
 
             seen.add(uid);
+            // Keep the group context for contacts found only in a dialog search.
+            knownContactTriggers.set(uid, trigger);
             if (targetGroup) {
                 targetGroup.push(option);
                 return;
@@ -6342,6 +6345,48 @@
         return assignedMail;
     };
 
+    const activateAssignedMailContact = async (contactUid) => {
+        if (contactUid === '' || contactUid === '__unassigned__') {
+            return;
+        }
+
+        try {
+            const findTrigger = (source) => Array.from(source.querySelectorAll('.team4all-contact-trigger'))
+                .find((trigger) => trigger.getAttribute('data-team4all-detail-uid') === contactUid);
+            let trigger = findTrigger(root) || knownContactTriggers.get(contactUid);
+            // An existing archive assignment may refer to a contact outside the
+            // loaded page and current filters. Resolve its normal list entry.
+            let offset = 0;
+            while (!trigger) {
+                const url = buildContactListRefreshUrl(offset, { search: '', includeFilters: false });
+                url.searchParams.delete('team4allContactSearch');
+                url.searchParams.delete('team4allContactGroups');
+                const response = await fetch(url.toString(), {
+                    cache: 'no-store',
+                    headers: { requesttoken: getRequestToken(), 'X-Requested-With': 'XMLHttpRequest' },
+                });
+                if (!response.ok) {
+                    throw new Error('Die Kontaktliste konnte nicht geladen werden.');
+                }
+                const page = new DOMParser().parseFromString(await response.text(), 'text/html');
+                trigger = findTrigger(page);
+                if (trigger) {
+                    break;
+                }
+                const nextOffset = Number(page.querySelector('[data-team4all-contacts-next-offset]')
+                    ?.getAttribute('data-team4all-contacts-next-offset'));
+                if (!Number.isFinite(nextOffset) || nextOffset <= offset) {
+                    throw new Error('Der zugeordnete Kontakt ist nicht mehr verfügbar.');
+                }
+                offset = nextOffset;
+            }
+            await activateTrigger(trigger);
+        } catch (error) {
+            console.error(error);
+            window.alert(`Die Mail wurde gespeichert, aber die Kontaktansicht konnte nicht geöffnet werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
+        }
+    };
+
     const confirmMailDialog = async () => {
         if (!activeMailDialogState) {
             return;
@@ -6365,16 +6410,13 @@
                 window.alert(`Mail wurde archiviert, aber die Absenderadresse konnte nicht am Kontakt gespeichert werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
             }
             closeMailDialog();
-            if (contactUid !== '') {
-                void loadContactMails(getMailReloadContactUids(contactUid, secondaryContactUid)).catch((error) => {
-                    console.error(error);
-                });
-            }
+            await activateAssignedMailContact(contactUid);
             return;
         }
 
         await assignExistingMail();
         closeMailDialog();
+        await activateAssignedMailContact(contactUid);
         void refreshContactList().catch((error) => {
             console.error(error);
         });

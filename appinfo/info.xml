@@ -5,7 +5,7 @@
   <name>Team4All</name>
   <summary>Teamarbeit für alle im Unternehmen</summary>
   <description>Team4All verbindet CardDAV-Kontakte, gemeinsame Dokumente, E-Mail und Notizen in einer integrierten Nextcloud-Arbeitsumgebung. Die vorhandenen Nextcloud-Apps bleiben Grundlage der Zusammenarbeit.</description>
-  <version>0.8.39</version>
+  <version>0.8.40</version>
   <licence>AGPL-3.0-or-later</licence>
   <author>Mark Letford</author>
   <namespace>Team4All</namespace>
