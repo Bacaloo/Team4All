@@ -1,5 +1,10 @@
 # Change history
 
+## 0.8.43 — preparation candidate, 2026-12-11
+
+- Show recipient suggestions only after a non-whitespace character is entered, including each additional recipient. Empty fields no longer trigger searches.
+- Not a signed App Store release.
+
 ## 0.8.42 — preparation candidate, 2026-12-11
 
 - Keep mail drafts open after backdrop clicks. Confirm discarding edited drafts on Cancel/Escape and warn before leaving the page.
