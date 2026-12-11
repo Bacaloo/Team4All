@@ -1,5 +1,12 @@
 # Change history
 
+## 0.8.40 — preparation candidate, 2026-12-11
+
+- After assigning an IMAP or archived email, open the primary contact across the contact, document, mail and note panels, using the same selection behavior as a contact click.
+- Preserve team context for contacts selected through dialog search or loaded from later contact pages.
+- Keep the previous selection when assignment is cancelled or saving fails.
+- Not a signed App Store release.
+
 ## 0.8.39 — preparation candidate, 2026-12-07
 
 - Harden local authorization and signed-policy validation.
