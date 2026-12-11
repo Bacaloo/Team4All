@@ -1,5 +1,12 @@
 # Change history
 
+## 0.8.42 — preparation candidate, 2026-12-11
+
+- Keep mail drafts open after backdrop clicks. Confirm discarding edited drafts on Cancel/Escape and warn before leaving the page.
+- Search accessible Team4All contact names and email addresses in To, CC and BCC, with keyboard selection, multiple recipients and separated dropdown entries.
+- Load additional matches on demand and ignore stale search responses.
+- Not a signed App Store release.
+
 ## 0.8.41 — preparation candidate, 2026-12-11
 
 - Resolve an assigned contact outside the loaded list by UID in a single request, avoiding slow traversal through contact pages.
