@@ -6354,13 +6354,13 @@
             const findTrigger = (source) => Array.from(source.querySelectorAll('.team4all-contact-trigger'))
                 .find((trigger) => trigger.getAttribute('data-team4all-detail-uid') === contactUid);
             let trigger = findTrigger(root) || knownContactTriggers.get(contactUid);
-            // An existing archive assignment may refer to a contact outside the
-            // loaded page and current filters. Resolve its normal list entry.
-            let offset = 0;
-            while (!trigger) {
-                const url = buildContactListRefreshUrl(offset, { search: '', includeFilters: false });
+            // Resolve contacts outside the loaded list by UID in one request.
+            // The server retains the ordinary team and document context.
+            if (!trigger) {
+                const url = buildContactListRefreshUrl(0, { search: '', includeFilters: false });
                 url.searchParams.delete('team4allContactSearch');
                 url.searchParams.delete('team4allContactGroups');
+                url.searchParams.set('team4allContactUid', contactUid);
                 const response = await fetch(url.toString(), {
                     cache: 'no-store',
                     headers: { requesttoken: getRequestToken(), 'X-Requested-With': 'XMLHttpRequest' },
@@ -6370,15 +6370,9 @@
                 }
                 const page = new DOMParser().parseFromString(await response.text(), 'text/html');
                 trigger = findTrigger(page);
-                if (trigger) {
-                    break;
-                }
-                const nextOffset = Number(page.querySelector('[data-team4all-contacts-next-offset]')
-                    ?.getAttribute('data-team4all-contacts-next-offset'));
-                if (!Number.isFinite(nextOffset) || nextOffset <= offset) {
+                if (!trigger) {
                     throw new Error('Der zugeordnete Kontakt ist nicht mehr verfügbar.');
                 }
-                offset = nextOffset;
             }
             await activateTrigger(trigger);
         } catch (error) {

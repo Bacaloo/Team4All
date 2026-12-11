@@ -2,12 +2,12 @@
   "app": "team4all",
   "files": {
     "LICENSES/AGPL-3.0-or-later.md": "e759409d48ed8c7d1710186d8180a602bd81bfe1d7cb6713c780e761534648c9",
-    "appinfo/info.xml": "27a0a7714534677670a0b71e1d000e6aa50a428e73b7dbbba61132cb1b75e231",
+    "appinfo/info.xml": "d1fc703b04a17b35f0955c6052b1379e5a078967df6cc16ec119075d14d92ce3",
     "appinfo/routes.php": "f6e854195cbbb2ace21fc19893ad3f130317a192542e6feca8de12a9c1ce4ff4",
     "css/main.css": "477c321250b08e52a41eabf37a9a2e1b8aa2d1c91c58d45395bb9a65965f5185",
     "img/app-dark.svg": "b0d903b29d23af132b9c12785d42b5a04ddee5d22dd5c8fae868e188e9fbf1b6",
     "img/app.svg": "fc52b5e57c9ad970aceac43f6d4f109c86de0bd4a7046b2eb78b492840014ccb",
-    "js/main.js": "bf49896c811b0ce4e330f76ca93a430160a49d8015a44229e81e32a1d3a21c23",
+    "js/main.js": "f79142f6b2905f36b6eb1efb739c994fc6d9c8af6135d95fe97c3862865e7182",
     "js/note-images.js": "619d2eed1943cdacabc7f8659308f0e77a1e422b88f86420fc8ec85a5bd59f2f",
     "js/personal.js": "600a8875a2ba7815c9cc6df327decf2b03d0a78abcf2c71a08aa528d4b5dc9dc",
     "lib/AppInfo/Application.php": "3eb177104ee54a3b6b7678bbb4c0e9f50f7c10d1cb77ce3787420325dbb29af3",
@@ -22,7 +22,7 @@
     "lib/Controller/ContactMetaController.php": "5b68f5f844eb3ee6e372d0e5f2c2c51707f6c773ced5df92142d774edfb06ddc",
     "lib/Controller/FavoriteController.php": "d3c3186d4a7c53288b09456d0879ab78e6ee57f6fb0cccc666a92dff4f47a1e8",
     "lib/Controller/NoteImageController.php": "43fa2cc437af537c3bea9daa027decd6692f55873df6d0b147f7618e235cb6ab",
-    "lib/Controller/PageController.php": "85b3193ad3e32e4b3d4211ddeea3ee1348ec3b3d777a4c63608a99b2ecf47737",
+    "lib/Controller/PageController.php": "feba4956783806a856e76b954101800d6e9476c237aafebe61d38f9e26f42bfd",
     "lib/Controller/PersonalSettingsController.php": "08ea06f191250e70a67bbc6ad90068cce7a8daf8824e511c44a06763138855ac",
     "lib/Db/CollectionItem.php": "333de8acefeac51d681881daf4bdb774d356dde27a6d556b67f07f39c2791e17",
     "lib/Db/CollectionItemMapper.php": "7f45e1bf5b847e288022de00dbd1c663e7b073a083d6495103e40f786532f548",
@@ -72,7 +72,7 @@
     "lib/Service/ContactDistributionService.php": "0141e466af7da5b0afcb23b21326aa2d17da534ab143059386d79291dfb625c6",
     "lib/Service/ContactGroupCatalogService.php": "b81aed7443241992b1bfd804982d10aa0aa162f4e35c857ec81b20c772d57b5b",
     "lib/Service/ContactGroupFilterService.php": "59ef4958c1c4456bcd8f028956e463baf9ed18ebc9eecf00b4cb01288b80e6b9",
-    "lib/Service/ContactGroupProvisioningService.php": "191a1f17a10870c94ef19d77e1ce2cd491ec0d3883d8ac00e4a7d71e193694dd",
+    "lib/Service/ContactGroupProvisioningService.php": "f274841fbf6f5761798e4059f08f7dfbf85d3bd20095f7261f7df8148da16fbc",
     "lib/Service/ContactMetaService.php": "5e34867a6b292ce3447fd132ac2b29950ce98a12a8dbfe78b90f91b117164a34",
     "lib/Service/ContactTrashService.php": "ce2158d6b364b9ff3796836d3511a6620b525928cbf5f4ac039f7c4c661c0821",
     "lib/Service/DocumentAutoObjectAssignmentService.php": "9178e12b0f9ab710fdcd93805750816045337f32a96f4e00f928c134766c724c",
@@ -114,6 +114,6 @@
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "255181d587f646621620e614e5d2fcaea25fa17c",
-  "version": "0.8.40"
+  "sourceCommit": "6a5f2c264a41fa6537c05c695c662086f0bb2c45",
+  "version": "0.8.41"
 }

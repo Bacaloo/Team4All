@@ -86,6 +86,7 @@ class PageController extends Controller {
 		string $team4allContactsLimit = '100',
 		string $team4allContactSearch = '',
 		string $team4allContactGroups = '',
+		string $team4allContactUid = '',
 	): TemplateResponse {
 		$indexStartedAt = microtime(true);
 
@@ -109,7 +110,8 @@ class PageController extends Controller {
 		$contactLimit = max(1, min(self::CONTACT_PAGE_SIZE, (int)$team4allContactsLimit));
 		$contactSearch = mb_strtolower(trim($team4allContactSearch));
 		$contactFilterGroups = $this->parseContactFilterGroups($team4allContactGroups);
-		$canUseIndexCache = $contactOffset === 0 && $contactSearch === '' && $contactFilterGroups === [];
+		$contactUid = trim($team4allContactUid);
+		$canUseIndexCache = $contactOffset === 0 && $contactSearch === '' && $contactFilterGroups === [] && $contactUid === '';
 		if ($currentUserUid !== '' && $canUseIndexCache) {
 			$cachedPayload = $this->viewCacheService->getIndexPayload($currentUserUid);
 			if (
@@ -145,6 +147,7 @@ class PageController extends Controller {
 			$contactLimit,
 			$contactSearch,
 			$contactFilterGroups,
+			$contactUid,
 		);
 		$contactPage = $contactPageResult['groups'];
 		$contactTotal = (int)$contactPageResult['total'];

@@ -239,7 +239,7 @@ SQL;
 	 * @param list<string> $filterGroups
 	 * @return array{groups:list<array<string,mixed>>,total:int,nextOffset:int}
 	 */
-	public function getTeam4AllContactGroupsPage(int $offset, int $limit, string $search = '', array $filterGroups = []): array {
+	public function getTeam4AllContactGroupsPage(int $offset, int $limit, string $search = '', array $filterGroups = [], string $contactUid = ''): array {
 		$currentUser = $this->groupProvisioningService->getCurrentUser();
 		if (!$currentUser instanceof IUser) {
 			return [
@@ -277,7 +277,7 @@ SQL;
 				];
 			}
 
-			$total = $this->countIndexedTeam4AllContacts($addressBookIds, $search, $filterGroups);
+			$total = $this->countIndexedTeam4AllContacts($addressBookIds, $search, $filterGroups, $contactUid);
 			if ($total <= 0) {
 				return [
 					'groups' => [],
@@ -286,7 +286,7 @@ SQL;
 				];
 			}
 
-			$cardIds = $this->fetchIndexedTeam4AllContactIds($addressBookIds, $offset, $limit, $search, $filterGroups);
+			$cardIds = $this->fetchIndexedTeam4AllContactIds($addressBookIds, $offset, $limit, $search, $filterGroups, $contactUid);
 			if ($cardIds === []) {
 				return [
 					'groups' => [],
@@ -327,6 +327,15 @@ SQL;
 
 			$groups = $this->getTeam4AllContactGroupsForUser($currentUser);
 			$filteredGroups = $this->filterContactGroupEntries($groups, $search, $filterGroups);
+			if ($contactUid !== '') {
+				// Retain the complete group context, just as an ordinary list click does.
+				$filteredGroups = array_values(array_filter($filteredGroups, function (array $entry) use ($contactUid): bool {
+					$contacts = ($entry['type'] ?? '') === 'person'
+						? [$entry['person']]
+						: $this->getUniqueContactsForGroupEntry($entry);
+					return in_array($contactUid, array_column($contacts, 'uid'), true);
+				}));
+			}
 			$total = $this->countContactsInGroupEntries($filteredGroups);
 			$page = $this->sliceContactGroupEntries($filteredGroups, $offset, $limit);
 
@@ -386,8 +395,8 @@ SQL;
 	 * @param list<int> $addressBookIds
 	 * @param list<string> $filterGroups
 	 */
-	private function countIndexedTeam4AllContacts(array $addressBookIds, string $search, array $filterGroups): int {
-		[$whereSql, $params] = $this->buildIndexedContactWhereClause($addressBookIds, $search, $filterGroups);
+	private function countIndexedTeam4AllContacts(array $addressBookIds, string $search, array $filterGroups, string $contactUid = ''): int {
+		[$whereSql, $params] = $this->buildIndexedContactWhereClause($addressBookIds, $search, $filterGroups, $contactUid);
 		$cardsTable = $this->buildDbTableName('cards');
 		$sql = 'SELECT COUNT(DISTINCT c.id) FROM ' . $cardsTable . ' c WHERE ' . $whereSql;
 
@@ -401,8 +410,8 @@ SQL;
 	 * @param list<string> $filterGroups
 	 * @return list<int>
 	 */
-	private function fetchIndexedTeam4AllContactIds(array $addressBookIds, int $offset, int $limit, string $search, array $filterGroups): array {
-		[$whereSql, $whereParams] = $this->buildIndexedContactWhereClause($addressBookIds, $search, $filterGroups);
+	private function fetchIndexedTeam4AllContactIds(array $addressBookIds, int $offset, int $limit, string $search, array $filterGroups, string $contactUid = ''): array {
+		[$whereSql, $whereParams] = $this->buildIndexedContactWhereClause($addressBookIds, $search, $filterGroups, $contactUid);
 		$cardsTable = $this->buildDbTableName('cards');
 		$propertiesTable = $this->buildDbTableName('cards_properties');
 		$limit = max(1, $limit);
@@ -438,7 +447,7 @@ SQL;
 	 * @param list<string> $filterGroups
 	 * @return array{0:string,1:list<mixed>}
 	 */
-	private function buildIndexedContactWhereClause(array $addressBookIds, string $search, array $filterGroups): array {
+	private function buildIndexedContactWhereClause(array $addressBookIds, string $search, array $filterGroups, string $contactUid = ''): array {
 		$propertiesTable = $this->buildDbTableName('cards_properties');
 		$addressBookPlaceholders = implode(', ', array_fill(0, count($addressBookIds), '?'));
 		$where = [
@@ -452,6 +461,11 @@ SQL;
 			)',
 		];
 		$params = [...$addressBookIds, 'CATEGORIES', '%' . mb_strtolower(self::CONTACT_GROUP_NAME) . '%'];
+
+		if ($contactUid !== '') {
+			$where[] = 'c.uid = ?';
+			$params[] = $contactUid;
+		}
 
 		if ($search !== '') {
 			$where[] = 'EXISTS (
