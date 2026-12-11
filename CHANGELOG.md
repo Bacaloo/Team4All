@@ -1,5 +1,11 @@
 # Change history
 
+## 0.8.41 — preparation candidate, 2026-12-11
+
+- Resolve an assigned contact outside the loaded list by UID in a single request, avoiding slow traversal through contact pages.
+- Preserve address-book access checks, Team4All membership and the regular team/document context.
+- Not a signed App Store release.
+
 ## 0.8.40 — preparation candidate, 2026-12-11
 
 - After assigning an IMAP or archived email, open the primary contact across the contact, document, mail and note panels, using the same selection behavior as a contact click.
