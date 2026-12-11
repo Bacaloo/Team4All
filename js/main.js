@@ -1157,6 +1157,22 @@
         }
     };
 
+    let mailReplyBaseline = null;
+    const mailReplySnapshot = () => JSON.stringify([
+        ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody].map(field => field?.value || ''),
+        mailReplyEditor?.innerHTML || '',
+        activeMailReplyAttachments.map(attachment => attachment.key),
+    ]);
+    const hasMailReplyChanges = () => mailReplyDialog && !mailReplyDialog.hidden
+        && mailReplyBaseline !== null && mailReplySnapshot() !== mailReplyBaseline;
+    const requestCloseMailReplyDialog = () => {
+        if (hasMailReplyChanges() && !window.confirm('Mailentwurf verwerfen? Ihre Eingaben und Anhänge gehen dabei verloren.')) return;
+        closeMailReplyDialog();
+    };
+    window.addEventListener('beforeunload', event => {
+        if (hasMailReplyChanges()) { event.preventDefault(); event.returnValue = ''; }
+    });
+
     const closeMailReplyDialog = () => {
         if (!mailReplyDialog) {
             return;
@@ -1165,6 +1181,9 @@
         if (activeCollectionPreparationToken !== '') {
             void cancelCollectionPreparation().catch((error) => console.error(error));
         }
+        recipientSearches.forEach(search => search.hide());
+        mailReplyBaseline = null;
+        if (mailReplyEditor) mailReplyEditor.replaceChildren();
         mailReplyDialog.hidden = true;
         mailReplyDialog.style.display = 'none';
         activeMailReplyState = null;
@@ -5935,6 +5954,152 @@
         syncMailReplyPlainBody();
     };
 
+    const recipientSearches = [];
+    const recipientToken = (input) => {
+        const value = input.value;
+        const caret = input.selectionStart ?? value.length;
+        let quoted = false, angle = false, start = 0, end = value.length;
+        for (let i = 0; i < value.length; i++) {
+            if (value[i] === '"' && (i === 0 || value[i - 1] !== '\\')) quoted = !quoted;
+            if (!quoted && value[i] === '<') angle = true;
+            if (!quoted && value[i] === '>') angle = false;
+            if (!quoted && !angle && /[,;\n]/.test(value[i])) {
+                if (i < caret) start = i + 1;
+                else { end = i; break; }
+            }
+        }
+        return { start, end, query: value.slice(start, end).trim() };
+    };
+
+    [mailReplyTo, mailReplyCc, mailReplyBcc].filter(Boolean).forEach((input) => {
+        const popup = document.createElement('div');
+        popup.className = 'team4all-mail-recipient__popup';
+        popup.hidden = true;
+        const list = document.createElement('div');
+        list.id = `${input.id}-options`;
+        list.setAttribute('role', 'listbox');
+        list.setAttribute('aria-label', 'Passende Mailadressen');
+        const status = document.createElement('div');
+        status.className = 'team4all-mail-recipient__status';
+        status.setAttribute('role', 'status');
+        const more = document.createElement('button');
+        more.type = 'button'; more.textContent = 'Weitere Treffer laden'; more.hidden = true;
+        popup.append(list, status, more);
+        input.parentElement.append(popup);
+        let timer = null, controller = null, revision = 0, contacts = [], choices = [], selected = -1, nextOffset = 0;
+        const hide = () => {
+            clearTimeout(timer); controller?.abort(); revision++;
+            popup.hidden = true;
+            input.setAttribute('aria-expanded', 'false');
+            input.removeAttribute('aria-activedescendant');
+        };
+        recipientSearches.push({ hide });
+        const select = (choice) => {
+            const token = recipientToken(input);
+            const prefix = input.value.slice(0, token.start);
+            const suffix = input.value.slice(token.end);
+            const inserted = `${prefix && !/\s$/.test(prefix) ? ' ' : ''}${choice.email}${suffix ? '' : '; '}`;
+            input.value = prefix + inserted + suffix;
+            input.focus();
+            input.setSelectionRange(prefix.length + inserted.length, prefix.length + inserted.length);
+            input.dispatchEvent(new Event('input', { bubbles: true }));
+            hide();
+        };
+        const highlight = (index) => {
+            selected = index;
+            Array.from(list.children).forEach((button, i) => button.setAttribute('aria-selected', String(i === index)));
+            const button = list.children[index];
+            if (button) {
+                input.setAttribute('aria-activedescendant', button.id);
+                button.scrollIntoView?.({ block: 'nearest' });
+            }
+        };
+        const render = () => {
+            const token = recipientToken(input);
+            const words = token.query.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+            const existing = new Set(emailAddressesFromText(input.value.slice(0, token.start) + ';' + input.value.slice(token.end)).map(email => email.toLowerCase()));
+            const seen = new Set(); choices = [];
+            contacts.forEach(contact => {
+                const emails = emailAddressesFromText(contact.emails || '');
+                emails.forEach(email => {
+                    const haystack = [contact.name, contact.firstName, contact.lastName, email].join(' ').toLocaleLowerCase();
+                    if (!words.every(word => haystack.includes(word))) return;
+                    const key = `${contact.uid}:${email.toLowerCase()}`;
+                    if (!existing.has(email.toLowerCase()) && !seen.has(key)) {
+                        seen.add(key); choices.push({ name: contact.name || `${contact.firstName || ''} ${contact.lastName || ''}`.trim(), email });
+                    }
+                });
+            });
+            choices.sort((a, b) => a.name.localeCompare(b.name) || a.email.localeCompare(b.email));
+            list.replaceChildren(); selected = -1; input.removeAttribute('aria-activedescendant');
+            choices.forEach((choice, index) => {
+                const button = document.createElement('button');
+                button.type = 'button'; button.tabIndex = -1; button.id = `${list.id}-${index}`;
+                button.className = 'team4all-mail-recipient__option';
+                button.setAttribute('role', 'option'); button.setAttribute('aria-selected', 'false');
+                const name = document.createElement('span'); name.textContent = choice.name;
+                const address = document.createElement('small'); address.textContent = choice.email;
+                button.append(name, address);
+                button.addEventListener('mousedown', event => event.preventDefault());
+                button.addEventListener('click', () => select(choice));
+                list.append(button);
+            });
+        };
+        const load = async (append = false) => {
+            if (append && more.getAttribute('aria-busy') === 'true') return;
+            controller?.abort(); controller = new AbortController();
+            const current = ++revision;
+            const token = recipientToken(input);
+            popup.hidden = false; input.setAttribute('aria-expanded', 'true');
+            status.textContent = 'Kontakte werden gesucht …';
+            more.setAttribute('aria-busy', 'true');
+            if (!append) more.hidden = true;
+            try {
+                const url = new URL(root.dataset.team4allMailRecipientsUrl, window.location.origin);
+                url.searchParams.set('query', token.query);
+                url.searchParams.set('offset', String(append ? nextOffset : 0));
+                const response = await fetch(url.toString(), { signal: controller.signal, headers: { Accept: 'application/json', requesttoken: getRequestToken() } });
+                if (!response.ok) throw new Error('recipient search failed');
+                const payload = await response.json();
+                if (current !== revision || document.activeElement !== input && !popup.contains(document.activeElement)) return;
+                contacts = append ? [...contacts, ...(payload.contacts || [])] : (payload.contacts || []);
+                nextOffset = Number(payload.nextOffset) || 0;
+                render(); more.hidden = !payload.hasMore; more.setAttribute('aria-busy', 'false');
+                status.textContent = choices.length ? '' : 'Keine passenden Mailadressen gefunden.';
+            } catch (error) {
+                if (current !== revision || error?.name === 'AbortError') return;
+                more.setAttribute('aria-busy', 'false');
+                status.textContent = 'Kontaktsuche nicht verfügbar. Adressen können direkt eingegeben werden.';
+            }
+        };
+        const schedule = () => {
+            clearTimeout(timer); controller?.abort(); revision++;
+            render(); more.hidden = true;
+            popup.hidden = false; input.setAttribute('aria-expanded', 'true');
+            status.textContent = 'Kontakte werden gesucht …';
+            timer = setTimeout(() => { void load(); }, 150);
+        };
+        input.addEventListener('input', schedule);
+        input.addEventListener('focus', schedule);
+        input.addEventListener('click', schedule);
+        input.addEventListener('keyup', event => {
+            if (['ArrowLeft', 'ArrowRight', 'Home', 'End'].includes(event.key)) schedule();
+        });
+        input.addEventListener('keydown', event => {
+            if (popup.hidden) return;
+            if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); hide(); }
+            else if (['ArrowDown', 'ArrowUp'].includes(event.key) && choices.length) {
+                event.preventDefault(); highlight((selected + (event.key === 'ArrowDown' ? 1 : -1) + choices.length) % choices.length);
+            } else if (event.key === 'Enter' && selected >= 0) {
+                event.preventDefault(); select(choices[selected]);
+            }
+        });
+        input.parentElement.addEventListener('focusout', event => {
+            if (!input.parentElement.contains(event.relatedTarget)) hide();
+        });
+        more.addEventListener('click', () => { void load(true); });
+    });
+
     const openMailReplyDialog = async (mailEntry, mode = 'reply') => {
         if (!mailReplyDialog || mailReplyDraftUrl === '') {
             return;
@@ -6010,6 +6175,7 @@
             mailReplyBody.setSelectionRange(position, position);
         }
         setMailReplyMessage('');
+        mailReplyBaseline = mailReplySnapshot();
         if (mailReplySendButton) {
             mailReplySendButton.disabled = false;
         }
@@ -6099,6 +6265,7 @@
                 : 'Der ausgewählte Kontakt hat noch keine Mailadresse. Bitte Empfänger eintragen; beim Senden wird diese Adresse dem Kontakt zugeordnet.',
             contactHadEmail ? '' : 'warning'
         );
+        mailReplyBaseline = mailReplySnapshot();
         if (mailReplySendButton) {
             mailReplySendButton.disabled = false;
         }
@@ -8081,7 +8248,7 @@
             event.preventDefault();
             const action = mailReplyAction.getAttribute('data-team4all-mail-reply-action') || '';
             if (action === 'cancel') {
-                closeMailReplyDialog();
+                requestCloseMailReplyDialog();
             } else if (action === 'insert-textblock') {
                 insertSelectedMailTextBlock();
             } else if (action === 'add-upload-attachment') {
@@ -8466,12 +8633,7 @@
             }
         }
 
-        if (mailReplyDialog && !mailReplyDialog.hidden) {
-            const insideMailReplyDialog = eventElement ? eventElement.closest('#team4all-mail-reply-dialog .team4all-group-dialog__surface') : null;
-            if (!insideMailReplyDialog) {
-                closeMailReplyDialog();
-            }
-        }
+        // A backdrop click must never discard a mail being composed.
 
         if (trashDialog && !trashDialog.hidden) {
             const insideTrashDialog = eventElement ? eventElement.closest('#team4all-trash-dialog .team4all-group-dialog__surface') : null;
@@ -9065,7 +9227,7 @@
 
         const overlays = [
             [mailAttachmentDialog, closeMailAttachmentDialog],
-            [mailReplyDialog, closeMailReplyDialog],
+            [mailReplyDialog, requestCloseMailReplyDialog],
             [mailDialog, closeMailDialog],
             [documentImportDialog, closeDocumentImportDialog],
             [templateDialog, closeTemplateDialog],

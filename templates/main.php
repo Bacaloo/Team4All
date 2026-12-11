@@ -55,6 +55,7 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
     data-team4all-mail-preview-url="<?= p($urlGenerator->linkToRoute('team4all.page.previewMail')) ?>"
     data-team4all-mail-attachments-url="<?= p($urlGenerator->linkToRoute('team4all.page.listMailAttachments')) ?>"
     data-team4all-mail-attachments-export-url="<?= p($urlGenerator->linkToRoute('team4all.page.exportMailAttachments')) ?>"
+    data-team4all-mail-recipients-url="<?= p($urlGenerator->linkToRoute('team4all.page.searchMailRecipients')) ?>"
     data-team4all-mail-compose-draft-url="<?= p($urlGenerator->linkToRoute('team4all.page.prepareNewMail')) ?>"
     data-team4all-mail-reply-draft-url="<?= p($urlGenerator->linkToRoute('team4all.page.prepareMailReply')) ?>"
     data-team4all-mail-reply-send-url="<?= p($urlGenerator->linkToRoute('team4all.page.sendMailReply')) ?>"
@@ -766,18 +767,18 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 				</label>
 			</div>
 			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
-				<label class="team4all-group-dialog__field team4all-document-dialog__field">
-					<span>An</span>
-					<input id="team4all-mail-reply-to" type="text" class="team4all-details__input" autocomplete="off" />
-				</label>
-				<label class="team4all-group-dialog__field team4all-document-dialog__field">
-					<span>Cc</span>
-					<input id="team4all-mail-reply-cc" type="text" class="team4all-details__input" autocomplete="off" />
-				</label>
-				<label class="team4all-group-dialog__field team4all-document-dialog__field">
-					<span>Bcc</span>
-					<input id="team4all-mail-reply-bcc" type="text" class="team4all-details__input" autocomplete="off" />
-				</label>
+				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
+					<label for="team4all-mail-reply-to">An</label>
+					<input id="team4all-mail-reply-to" type="text" class="team4all-details__input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team4all-mail-reply-to-options" />
+				</div>
+				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
+					<label for="team4all-mail-reply-cc">Cc</label>
+					<input id="team4all-mail-reply-cc" type="text" class="team4all-details__input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team4all-mail-reply-cc-options" />
+				</div>
+				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
+					<label for="team4all-mail-reply-bcc">Bcc</label>
+					<input id="team4all-mail-reply-bcc" type="text" class="team4all-details__input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team4all-mail-reply-bcc-options" />
+				</div>
 			</div>
 			<div class="team4all-document-dialog__section">
 				<label class="team4all-group-dialog__field team4all-document-dialog__field">

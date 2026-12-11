@@ -347,6 +347,45 @@ SQL;
 		}
 	}
 
+	/** @return array{contacts:list<array<string,mixed>>,hasMore:bool,nextOffset:int} */
+	public function searchMailRecipients(string $query, int $offset = 0): array {
+		$empty = ['contacts' => [], 'hasMore' => false, 'nextOffset' => 0];
+		$currentUser = $this->groupProvisioningService->getCurrentUser();
+		$backend = $this->resolveCardDavBackend();
+		if (!$currentUser instanceof IUser || $backend === null) {
+			return $empty;
+		}
+		$bookIds = $this->extractAddressBookIds($this->addressBookAccessService->getReadableAddressBooksForUser($backend, $currentUser));
+		if ($bookIds === []) {
+			return $empty;
+		}
+		[$where, $params] = $this->buildIndexedContactWhereClause($bookIds, '', []);
+		$cards = $this->buildDbTableName('cards');
+		$properties = $this->buildDbTableName('cards_properties');
+		$where .= " AND EXISTS (SELECT 1 FROM {$properties} email WHERE email.cardid = c.id AND email.name = 'EMAIL' AND email.value <> '')";
+		// Match each word independently, so both name orders work.
+		foreach (preg_split('/\s+/u', mb_substr(trim($query), 0, 200), -1, PREG_SPLIT_NO_EMPTY) ?: [] as $word) {
+			$where .= " AND EXISTS (SELECT 1 FROM {$properties} term WHERE term.cardid = c.id AND term.name IN ('FN', 'N', 'EMAIL') AND LOWER(term.value) LIKE ?)";
+			$params[] = '%' . $this->escapeLikeParameter($word) . '%';
+		}
+		$offset = max(0, $offset);
+		$result = $this->db->executeQuery("SELECT c.id FROM {$cards} c LEFT JOIN {$properties} sort_name ON sort_name.cardid = c.id AND sort_name.name = 'FN' WHERE {$where} GROUP BY c.id ORDER BY LOWER(MIN(sort_name.value)), c.id LIMIT 51 OFFSET {$offset}", $params);
+		$ids = [];
+		while ($row = $result->fetch()) {
+			$ids[] = (int)$row['id'];
+		}
+		$hasMore = count($ids) > 50;
+		$ids = array_slice($ids, 0, 50);
+		$contacts = array_map(static fn(array $contact): array => [
+			'uid' => (string)($contact['uid'] ?? ''),
+			'name' => (string)($contact['name'] ?? ''),
+			'firstName' => (string)($contact['firstName'] ?? ''),
+			'lastName' => (string)($contact['lastName'] ?? ''),
+			'emails' => (string)($contact['emails'] ?? ''),
+		], $this->buildContactsFromIndexedCardIds($ids));
+		return ['contacts' => $contacts, 'hasMore' => $hasMore, 'nextOffset' => $offset + count($ids)];
+	}
+
 	public function getTeam4AllContactGroupsForBackgroundJob(): array {
 		$users = $this->groupProvisioningService->getTeam4AllGroupUsers();
 		$provisioningUser = $this->groupProvisioningService->getProvisioningUser();

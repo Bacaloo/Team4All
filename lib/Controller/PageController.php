@@ -464,6 +464,15 @@ class PageController extends Controller {
 
 	#[NoAdminRequired]
 	#[NoCSRFRequired]
+	public function searchMailRecipients(string $query = '', int $offset = 0): JSONResponse {
+		if (!$this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_CONTACTS_VIEW)) {
+			return new JSONResponse(['contacts' => [], 'message' => 'Access denied.'], Http::STATUS_FORBIDDEN);
+		}
+		return new JSONResponse($this->contactGroupProvisioningService->searchMailRecipients($query, $offset));
+	}
+
+	#[NoAdminRequired]
+	#[NoCSRFRequired]
 	public function suggestMailContacts(string $emails = '[]'): JSONResponse {
 		if (!$this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_CONTACTS_VIEW)) {
 			return new JSONResponse([

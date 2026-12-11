@@ -46,6 +46,7 @@ return [
 		['name' => 'page#openDocument', 'url' => '/document/open', 'verb' => 'GET'],
 		['name' => 'page#listImapAccounts', 'url' => '/mail/imap/accounts', 'verb' => 'GET'],
 		['name' => 'page#listImapMessages', 'url' => '/mail/imap/messages', 'verb' => 'GET'],
+		['name' => 'page#searchMailRecipients', 'url' => '/mail/recipients', 'verb' => 'GET'],
 		['name' => 'page#suggestMailContacts', 'url' => '/mail/contact-suggestions', 'verb' => 'GET'],
 		['name' => 'page#archiveImapMessage', 'url' => '/mail/imap/archive', 'verb' => 'POST'],
 		['name' => 'page#moveImapMessage', 'url' => '/mail/imap/move', 'verb' => 'POST'],

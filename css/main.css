@@ -1952,3 +1952,47 @@ body.team4all-collection-visible {
     mask: var(--team4all-contact-clear-icon) center / contain no-repeat;
     -webkit-mask: var(--team4all-contact-clear-icon) center / contain no-repeat;
 }
+
+.team4all-mail-recipient {
+    position: relative;
+    min-width: 0;
+}
+.team4all-mail-recipient__popup {
+    position: absolute;
+    top: 100%;
+    left: 0;
+    width: 100%;
+    max-width: min(460px, 85vw);
+    max-height: 260px;
+    overflow-y: auto;
+    z-index: 20;
+    background: var(--color-main-background, #fff);
+    border: 1px solid var(--color-border, #ccc);
+    border-radius: 6px;
+    box-shadow: 0 4px 12px #0002;
+}
+.team4all-mail-recipient__popup[hidden] { display: none; }
+.team4all-mail-recipient__popup .team4all-mail-recipient__option {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    width: 100%;
+    height: auto;
+    margin: 0;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    text-align: left;
+    overflow-wrap: anywhere;
+    white-space: normal;
+}
+.team4all-mail-recipient__option + .team4all-mail-recipient__option {
+    border-top: 1px solid var(--color-border, #ccc) !important;
+}
+.team4all-mail-recipient__option:hover,
+.team4all-mail-recipient__option[aria-selected="true"] {
+    background: var(--color-background-hover, #eee) !important;
+}
+.team4all-mail-recipient__option small { color: var(--color-text-maxcontrast, #666); }
+.team4all-mail-recipient__status:not(:empty) { padding: 8px 10px; }
