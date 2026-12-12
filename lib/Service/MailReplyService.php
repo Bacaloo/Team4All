@@ -221,6 +221,104 @@ class MailReplyService {
 		];
 	}
 
+	/** Prepare and archive exactly one envelope recipient before any SMTP operation. */
+	public function prepareDispatchMail(
+		int $dispatchId,
+		array $draft,
+		string $email,
+		string $contactUid,
+		array $attachments,
+		bool $summary = false,
+	): array {
+		$account = $this->imapAccountService->getSmtpAccountForCurrentUser(
+			(int) $draft['smtpAccountId'],
+		);
+		if (!($account instanceof ImapAccount)) {
+			throw new RuntimeException('Aktives SMTP-Konto fehlt.');
+		}
+		if (!$summary && !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+			throw new RuntimeException('Ungültige Einzeladresse.');
+		}
+		$now = new DateTimeImmutable('now', new DateTimeZone('UTC'));
+		$id = $this->buildMessageId((string) $account->getEmailAddress());
+		$raw = $this->buildOutgoingMailContent(
+			$account,
+			$summary ? [] : [$email],
+			[],
+			[],
+			(string) $draft['subject'],
+			(string) $draft['body'],
+			(string) $draft['bodyHtml'],
+			$id,
+			'',
+			'',
+			$now,
+			$this->resolveOutgoingAttachments($attachments),
+		);
+		$r = $this->mailReferenceService->importRawMailContent(
+			$raw,
+			[
+				'dispatchId' => $dispatchId,
+				'subject' => $draft['subject'],
+				'from' => (string) $account->getEmailAddress(),
+				'to' => $email,
+				'mailDate' => $now,
+				'messageId' => $id,
+				'direction' => 'outgoing',
+				'smtpAccountId' => (int) $draft['smtpAccountId'],
+				'deliveryStatus' => 'queued',
+				'sourceType' => 'file',
+			],
+			$contactUid,
+			(bool) ($draft['private'] ?? false),
+		);
+		if (!($r['created'] ?? false)) {
+			throw new RuntimeException(
+				$r['message'] ?? 'Archivierung fehlgeschlagen.',
+			);
+		}
+		return $r['mail'];
+	}
+
+	/** Caller owns the database delivery claim; this method must never be called twice for it. */
+	public function deliverDispatchMail(string $path, string $email): array
+	{
+		$r = $this->mailReferenceService->findVisibleMailReferenceByStoragePath(
+			$path,
+		);
+		if (!$r || !$r->getDispatchId()) {
+			throw new RuntimeException('Archivierte Gruppen-Einzelmail fehlt.');
+		}
+		$account = $this->imapAccountService->getSmtpAccountForCurrentUser(
+			(int) $r->getSmtpAccountId(),
+		);
+		if (!($account instanceof ImapAccount)) {
+			return [
+				'state' => 'failed',
+				'error' => 'SMTP-Konto nicht mehr verfügbar.',
+			];
+		}
+		$raw = $this->mailReferenceService->readVisibleRawMailContent($r);
+		if ($this->extractRecipientsFromRawMail($raw) !== [$email]) {
+			throw new RuntimeException(
+				'Einzelempfänger stimmt nicht mit der archivierten Mail überein.',
+			);
+		}
+		try {
+			$reply = $this->sendSmtp(
+				$account,
+				(string) $account->getEmailAddress(),
+				[$email],
+				$raw,
+			);
+			return ['state' => 'submitted', 'error' => $reply];
+		} catch (SmtpDeliveryUncertainException $e) {
+			return ['state' => 'uncertain', 'error' => $e->getMessage()];
+		} catch (Throwable $e) {
+			return ['state' => 'failed', 'error' => $e->getMessage()];
+		}
+	}
+
 	/**
 	 * @return array{sent:bool,created:bool,duplicated:bool,mail?:array<string,mixed>,message:string}
 	 */
@@ -233,6 +331,9 @@ class MailReplyService {
 				'duplicated' => false,
 				'message' => 'Ausgehende Mail wurde nicht gefunden.',
 			];
+		}
+		if ($mailReference->getDispatchId()) {
+			return ['sent'=>false,'created'=>false,'duplicated'=>false,'message'=>'Bitte den Versandnachweis öffnen. Einzelwiederholungen werden dort gegen Doppelversand geschützt.'];
 		}
 		$account = $this->imapAccountService->getSmtpAccountForCurrentUser((int)($mailReference->getSmtpAccountId() ?? 0));
 		if (!$account instanceof ImapAccount) {
@@ -582,8 +683,14 @@ class MailReplyService {
 				$this->smtpCommand($stream, 'RCPT TO:<' . $this->extractEmailAddress($recipient) . '>', [250, 251]);
 			}
 			$this->smtpCommand($stream, 'DATA', [354]);
-			fwrite($stream, $this->dotStuff($rawMail) . "\r\n.\r\n");
-			$acceptedResponse = $this->expectSmtp($stream, [250]);
+			try {
+				$data=$this->dotStuff($rawMail)."\r\n.\r\n";$offset=0;
+				while ($offset<strlen($data)) {$n=fwrite($stream,substr($data,$offset));if (!$n) {throw new RuntimeException('SMTP-Verbindung beim Übertragen unterbrochen.');}$offset+=$n;}
+				$acceptedResponse = $this->expectSmtp($stream, [250]);
+			} catch (Throwable $e) {
+				if (preg_match('/^[45][0-9]{2} /',$e->getMessage())) {throw $e;}
+				throw new SmtpDeliveryUncertainException('Versandausgang unklar; vor erneutem Versand prüfen: '.$e->getMessage(),0,$e);
+			}
 			try {
 				$this->smtpCommand($stream, 'QUIT', [221]);
 			} catch (Throwable) {

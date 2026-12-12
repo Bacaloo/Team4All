@@ -72,6 +72,7 @@ class PageController extends Controller {
 		private MailDocumentImportService $mailDocumentImportService,
 		private MailReferenceService $mailReferenceService,
 		private MailReplyService $mailReplyService,
+		private \OCA\Team4All\Service\MailDispatchService $mailDispatchService,
 		private UserDateTimeService $userDateTimeService,
 		private ViewCacheService $viewCacheService,
 		private LoggerInterface $logger,
@@ -840,6 +841,9 @@ class PageController extends Controller {
 		string $mailAttachmentPaths = '',
 		string $forwardAttachmentIndexes = '',
 		string $collectionPreparationSelections = '',
+		string $recipientGroupIds = '[]',
+		string $recipientFingerprint = '',
+		string $dispatchToken = '',
 	): JSONResponse {
 		if (!$this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_ASSIGN)) {
 			return new JSONResponse([
@@ -847,6 +851,17 @@ class PageController extends Controller {
 				'created' => false,
 				'message' => 'Access denied.',
 			], Http::STATUS_FORBIDDEN);
+		}
+
+		$groupIds=json_decode($recipientGroupIds,true);
+		if (is_array($groupIds) && $groupIds!==[]) {
+			try {
+				if (trim($cc)!=='' || trim($bcc)!=='') {throw new \RuntimeException('Bei Gruppenversand bitte zusätzliche Empfänger unter An eintragen. Jede Person erhält eine eigene Mail.');}
+				$result=$this->mailDispatchService->create($groupIds,$to,$recipientFingerprint,$dispatchToken,[
+					'smtpAccountId'=>(int)$smtpAccountId,'subject'=>$subject,'body'=>$body,'bodyHtml'=>$bodyHtml,'private'=>in_array($private,['1','true'],true),
+				],$this->collectMailAttachments($mailAttachmentPaths,$replyToStoragePath,$forwardAttachmentIndexes,$collectionPreparationSelections));
+				$this->invalidateViewCacheForCurrentUser();return new JSONResponse($result);
+			} catch (\RuntimeException $e) {return new JSONResponse(['created'=>false,'message'=>$e->getMessage()],400);}
 		}
 
 		$result = $this->mailReplyService->sendReply(

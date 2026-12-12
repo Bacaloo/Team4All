@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-script('team4all', ['note-images', 'main']);
+script('team4all', ['note-images', 'recipient-groups', 'main']);
 style('team4all', 'main');
 
 $urlGenerator = \OCP\Server::get(\OCP\IURLGenerator::class);
@@ -20,6 +20,7 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 ?>
 <div
     id="team4all-root"
+    data-recipient-groups-url="<?= p($urlGenerator->linkToRoute('team4all.recipientGroup.index')) ?>"
     class="team4all-root"
     data-team4all-favorites-url="<?= p($urlGenerator->linkToRoute('team4all.favorite.index')) ?>"
     data-team4all-group-move-url="<?= p($urlGenerator->linkToRoute('team4all.page.moveGroup')) ?>"
@@ -114,6 +115,8 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
                 aria-label="Papierkorb öffnen"
                 title="Papierkorb öffnen"
             ></button>
+            <button type="button" id="team4all-recipient-groups-open">Team4All-Gruppen</button>
+            <button type="button" id="team4all-dispatches-open">Versandnachweise</button>
             <button type="button" id="team4all-collection-open" class="team4all-collection-open" aria-label="Sammelkorb öffnen" title="Sammelkorb öffnen">
                 <span aria-hidden="true">🧺</span>
                 <span>Sammelkorb</span>
@@ -769,6 +772,7 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
 					<label for="team4all-mail-reply-to">An</label>
+					<div id="team4all-mail-recipient-groups"></div>
 					<input id="team4all-mail-reply-to" type="text" class="team4all-details__input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team4all-mail-reply-to-options" />
 				</div>
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">

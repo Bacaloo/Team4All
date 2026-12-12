@@ -169,6 +169,7 @@ class MailReferenceService {
 		}
 
 		$reference = new MailReference();
+		$reference->setDispatchId(isset($metadata['dispatchId']) ? (int)$metadata['dispatchId'] : null);
 		$reference->setContactUid($this->normalizeImportedContactUid($contactUid));
 		$reference->setSecondaryContactUid(trim($secondaryContactUid) !== '' ? trim($secondaryContactUid) : null);
 		$reference->setFileName($fileName);
@@ -207,6 +208,74 @@ class MailReferenceService {
 			'mail' => $this->toPayload($reference, false),
 			'message' => '',
 		];
+	}
+
+	public function getVisibleMailPayload(string $storagePath): ?array
+	{
+		$reference = $this->findVisibleMailReferenceByStoragePath($storagePath);
+		return $reference === null ? null : $this->toPayload($reference, false);
+	}
+
+	/** Internal receipt is a separate file and is never part of the outgoing MIME. */
+	public function writeDispatchReceipt(
+		string $storagePath,
+		array $receipt,
+	): void {
+		$reference = $this->findVisibleMailReferenceByStoragePath($storagePath);
+		if ($reference === null) {
+			throw new \RuntimeException(
+				'Mail für Versandnachweis nicht zugänglich.',
+			);
+		}
+		$folder = $this->teamFolderProvisioningService->getEmailsFolderForUserContext();
+		if (!($folder instanceof Folder)) {
+			throw new \RuntimeException('Mailordner nicht zugänglich.');
+		}
+		$stem = preg_replace('/\.eml$/i', '', $storagePath);
+		$lines = [
+			'Team4All – interner Versandnachweis (nicht Bestandteil der versandten Mail)',
+			'Stand: ' . gmdate(DATE_ATOM),
+			'Versand: ' . ($receipt['id'] ?? ''),
+			'Absender: ' . ($receipt['owner_uid'] ?? ''),
+			'Hauptmail: ' . ($receipt['main_path'] ?? ''),
+			'',
+		];
+		foreach ($receipt['snapshot']['groups'] ?? [] as $g) {
+			$lines[] = 'Gruppe: ' . $g['name'];
+		}
+		foreach ($receipt['items'] ?? [] as $r) {
+			$lines[] = implode(' | ', [
+				$r['contact_name'],
+				$r['email'],
+				$r['state'],
+				$r['attempted_at']
+					? gmdate(DATE_ATOM, (int) $r['attempted_at'])
+					: '',
+				$r['error'] ?? '',
+			]);
+		}
+		foreach ($receipt['snapshot']['skipped'] ?? [] as $r) {
+			$lines[] = $r['name'] . ' | ohne Mailadresse übersprungen';
+		}
+		foreach (
+			[
+				'.versand.json' => json_encode(
+					$receipt,
+					JSON_PRETTY_PRINT |
+						JSON_UNESCAPED_UNICODE |
+						JSON_THROW_ON_ERROR,
+				),
+				'.versand.txt' => implode("\n", $lines) . "\n",
+			]
+			as $suffix => $content
+		) {
+			$path = $stem . $suffix;
+			if ($folder->nodeExists($path)) {
+				$folder->get($path)->putContent($content);
+			} else {
+				$folder->newFile($path, $content);
+			}
+		}
 	}
 
 	public function resolveMailOpenUrl(string $storagePath): string {
@@ -707,6 +776,11 @@ class MailReferenceService {
 			];
 		}
 
+		if ($mailReference->getDispatchId()) {
+			return ['deleted' => false, 'deletedFile' => false, 'deletedPreview' => false,
+				'message' => 'Diese Mail gehört zu einem Gruppenversand. Die zusammengehörenden Mails und Versandnachweise bleiben gemeinsam archiviert.'];
+		}
+
 		$deletedFile = false;
 		$deletedPreview = false;
 		$emailsFolder = $this->teamFolderProvisioningService->getEmailsFolderForUserContext();
@@ -1017,7 +1091,7 @@ class MailReferenceService {
 
 	private function normalizeDeliveryStatus(string $status): string {
 		$status = strtolower(trim($status));
-		return in_array($status, ['submitted', 'sent', 'failed'], true) ? $status : '';
+		return in_array($status, ['submitted', 'sent', 'failed', 'queued', 'sending', 'uncertain', 'partial', 'blocked'], true) ? $status : '';
 	}
 
 	private function quoteEditableMailBody(string $prefix, string $html): string {
@@ -1689,6 +1763,7 @@ class MailReferenceService {
 			'secondaryContactUid' => trim((string)$mailReference->getSecondaryContactUid()),
 			'fileName' => $mailReference->getFileName(),
 			'storagePath' => $mailReference->getStoragePath(),
+			'dispatchId' => $mailReference->getDispatchId(),
 			'subject' => $subject !== '' ? $subject : $mailReference->getFileName(),
 			'note' => trim((string)$mailReference->getNote()),
 			'from' => trim((string)$mailReference->getMailFrom()),

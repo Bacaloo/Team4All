@@ -24,6 +24,7 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function register(IRegistrationContext $context): void {
+		$context->registerEventListener(\OCA\Team4All\Event\ContactMergedEvent::class, \OCA\Team4All\Listener\RecipientGroupMergeListener::class);
 	}
 
 	public function boot(IBootContext $context): void {
@@ -52,6 +53,9 @@ class Application extends App implements IBootstrap {
 	}
 
 	public function registerBackgroundJobs(IJobList $jobList): void {
+		if (!$jobList->has(\OCA\Team4All\BackgroundJob\MailDispatchJob::class, null)) {
+			$jobList->add(\OCA\Team4All\BackgroundJob\MailDispatchJob::class, null);
+		}
 		if (!method_exists($jobList, 'has') || !$jobList->has(CollectionPreparationCleanupJob::class, null)) {
 			$jobList->add(CollectionPreparationCleanupJob::class, null);
 		}

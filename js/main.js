@@ -1162,6 +1162,7 @@
         ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody].map(field => field?.value || ''),
         mailReplyEditor?.innerHTML || '',
         activeMailReplyAttachments.map(attachment => attachment.key),
+        window.Team4AllRecipients?.snapshot() || [],
     ]);
     const hasMailReplyChanges = () => mailReplyDialog && !mailReplyDialog.hidden
         && mailReplyBaseline !== null && mailReplySnapshot() !== mailReplyBaseline;
@@ -1182,6 +1183,7 @@
             void cancelCollectionPreparation().catch((error) => console.error(error));
         }
         recipientSearches.forEach(search => search.hide());
+        window.Team4AllRecipients?.reset();
         mailReplyBaseline = null;
         if (mailReplyEditor) mailReplyEditor.replaceChildren();
         mailReplyDialog.hidden = true;
@@ -3974,6 +3976,7 @@
         renderContactGroups(editor.fields.contactGroups, data.contactGroups || []);
         setContent(editor.addressOrigin, formatAddressOrigin(data.addressType), 'Herkunft der Anschrift');
         assignDetailEditorState(editor, data);
+        void window.Team4AllRecipients?.contact(editor, data.contactUid || '');
     };
 
     const readDetailEditorValues = (editor) => ({
@@ -6177,28 +6180,29 @@
             mailReplyBody.setSelectionRange(position, position);
         }
         setMailReplyMessage('');
+        window.Team4AllRecipients?.reset();
         mailReplyBaseline = mailReplySnapshot();
         if (mailReplySendButton) {
             mailReplySendButton.disabled = false;
         }
     };
 
-    const openNewMailDialog = async ({ attachCollection = false } = {}) => {
+    const openNewMailDialog = async ({ attachCollection = false, recipientGroups = [] } = {}) => {
         if (!mailReplyDialog || mailComposeDraftUrl === '') {
             return;
         }
 
         const activeContact = getActiveDetailContactOption();
         const contactUid = (activeContact?.uid || '').trim();
-        if (contactUid === '') {
+        if (contactUid === '' && !recipientGroups.length) {
 			if (attachCollection) {
 				throw new Error('Bitte zuerst den Empfängerkontakt auswählen.');
 			}
             return;
         }
-        const recipient = activeContact?.email || firstEmailFromText(activeContact?.emails || '');
-        const contactHadEmail = recipient !== '';
-        const briefanrede = await resolveBriefanredeForContact(contactUid);
+        const recipient = recipientGroups.length ? '' : (activeContact?.email || firstEmailFromText(activeContact?.emails || ''));
+        const contactHadEmail = recipientGroups.length > 0 || recipient !== '';
+        const briefanrede = recipientGroups.length ? '' : await resolveBriefanredeForContact(contactUid);
 
         closeMailDialog();
         mailReplyDialog.hidden = false;
@@ -6267,6 +6271,7 @@
                 : 'Der ausgewählte Kontakt hat noch keine Mailadresse. Bitte Empfänger eintragen; beim Senden wird diese Adresse dem Kontakt zugeordnet.',
             contactHadEmail ? '' : 'warning'
         );
+        window.Team4AllRecipients?.reset(recipientGroups);
         mailReplyBaseline = mailReplySnapshot();
         if (mailReplySendButton) {
             mailReplySendButton.disabled = false;
@@ -6275,6 +6280,19 @@
             await prepareCollectionForMail();
         }
     };
+
+    window.Team4AllRecipients?.init({
+        compose: recipientGroups => openNewMailDialog({ recipientGroups }),
+        dispatchUpdated: dispatch => {
+            currentMails.forEach(mail => {
+                if (Number(mail.dispatchId) !== Number(dispatch.id)) return;
+                const item = dispatch.items.find(entry => entry.storage_path === mail.storagePath);
+                mail.deliveryStatus = item ? item.state : (dispatch.state !== 'complete' ? 'queued'
+                    : dispatch.items.every(entry => entry.state === 'submitted') ? 'submitted' : 'partial');
+            });
+            renderMails(currentMails, currentMailListKind);
+        },
+    });
 
     const insertSelectedMailTextBlock = () => {
         if (!mailReplyTextBlock || (!mailReplyBody && !mailReplyEditor)) {
@@ -6313,7 +6331,9 @@
         }
         setMailReplyMessage('Mail wird gesendet...');
         const draft = activeMailReplyState.draft || {};
-        if (activeMailReplyState.mode === 'compose' && !draft.composeContactHadEmail) {
+        const groupPlan = await window.Team4AllRecipients?.prepare(mailReplyTo?.value || '');
+        if (groupPlan === false) { mailReplySendButton.disabled = false; setMailReplyMessage('Versand abgebrochen.'); return; }
+        if (!groupPlan && activeMailReplyState.mode === 'compose' && !draft.composeContactHadEmail) {
             const recipientEmail = emailAddressesFromText(mailReplyTo ? mailReplyTo.value : '')[0] || '';
             if (recipientEmail === '') {
                 throw new Error('Bitte eine Empfänger-Mailadresse eintragen. Sie wird dem ausgewählten Kontakt zugeordnet.');
@@ -6340,6 +6360,7 @@
         formData.append('contactUid', draft.contactUid || '');
         formData.append('secondaryContactUid', draft.secondaryContactUid || '');
         formData.append('private', draft.private ? '1' : '0');
+        if (groupPlan) { formData.append('recipientGroupIds', JSON.stringify(groupPlan.ids)); formData.append('recipientFingerprint', groupPlan.fingerprint); formData.append('dispatchToken', groupPlan.token); }
         formData.append('mailAttachmentPaths', JSON.stringify(activeMailReplyAttachments
             .filter((attachment) => attachment.type === 'nextcloud' && attachment.path)
             .map((attachment) => attachment.path)));
@@ -6375,6 +6396,11 @@
                 unassignedMailTotal += 1;
             }
             renderMails(currentMails, currentMailListKind);
+        }
+        if (payload.dispatchId) {
+            closeMailReplyDialog();
+            await window.Team4AllRecipients?.report(payload.dispatchId);
+            return;
         }
         if (!payload.sent) {
             setMailReplyMessage(payload.message || 'Die Mail wurde archiviert, konnte aber nicht versendet werden.', 'error');
@@ -6608,7 +6634,12 @@
             return;
         }
         currentMailListKind = listKind;
-        currentMails = Array.isArray(mails) ? [...mails].sort(compareMails) : [];
+        const dispatches = new Set();
+        currentMails = (Array.isArray(mails) ? [...mails].sort(compareMails) : []).filter(mail => {
+            if (!mail.dispatchId) return true;
+            if (dispatches.has(mail.dispatchId)) return false;
+            dispatches.add(mail.dispatchId); return true;
+        });
         updateMailCount();
 
         if (currentMails.length === 0) {
@@ -6682,6 +6713,11 @@
             const from = document.createElement('small');
             from.textContent = mailEntry?.from ? `Von: ${mailEntry.from}` : '';
             main.append(subject, from);
+            if (mailEntry.dispatchId && window.Team4AllRecipients) {
+                const receipt = document.createElement('button'); receipt.type = 'button'; receipt.textContent = 'Versandnachweis';
+                receipt.addEventListener('click', event => { event.stopPropagation(); void window.Team4AllRecipients.report(mailEntry.dispatchId).catch(error => window.alert(error.message)); });
+                main.append(receipt);
+            }
             item.appendChild(main);
 
             if (mailEntry?.deliveryStatus === 'failed') {
@@ -6706,6 +6742,8 @@
             actions.className = 'team4all-document-list__assignment team4all-mail-list__actions';
             if (currentMailListKind === 'imap') {
                 actions.textContent = 'IMAP';
+            } else if (mailEntry?.dispatchId && ['queued', 'sending', 'uncertain', 'partial', 'blocked'].includes(mailEntry.deliveryStatus)) {
+                actions.textContent = { queued: 'wartet', sending: 'Versand läuft', uncertain: 'Ausgang unklar', partial: 'Nachweis prüfen', blocked: 'angehalten' }[mailEntry.deliveryStatus];
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'failed') {
                 actions.textContent = 'Fehler';
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'submitted') {

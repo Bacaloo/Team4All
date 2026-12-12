@@ -4,6 +4,16 @@ declare(strict_types=1);
 
 return [
 	'routes' => [
+		['name'=>'recipientGroup#contacts','url'=>'/recipient-groups/contacts','verb'=>'GET'],
+		['name' => 'recipientGroup#index', 'url' => '/recipient-groups', 'verb' => 'GET'],
+		['name' => 'recipientGroup#save', 'url' => '/recipient-groups', 'verb' => 'POST'],
+		['name' => 'recipientGroup#delete', 'url' => '/recipient-groups/delete', 'verb' => 'POST'],
+		['name' => 'recipientGroup#members', 'url' => '/recipient-groups/members', 'verb' => 'GET'],
+		['name' => 'recipientGroup#member', 'url' => '/recipient-groups/member', 'verb' => 'POST'],
+		['name' => 'recipientGroup#preview', 'url' => '/recipient-groups/preview', 'verb' => 'POST'],
+		['name' => 'recipientGroup#dispatch', 'url' => '/recipient-groups/dispatch', 'verb' => 'GET'],
+		['name' => 'recipientGroup#recent', 'url' => '/recipient-groups/dispatches', 'verb' => 'GET'],
+		['name' => 'recipientGroup#process', 'url' => '/recipient-groups/process', 'verb' => 'POST'],
 		['name' => 'noteImage#index', 'url' => '/note/images', 'verb' => 'GET'],
 		['name' => 'noteImage#create', 'url' => '/note/images', 'verb' => 'POST'],
 		['name' => 'noteImage#positions', 'url' => '/note/images/positions', 'verb' => 'POST'],

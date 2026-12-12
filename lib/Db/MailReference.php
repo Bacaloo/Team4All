@@ -9,6 +9,7 @@ use OCP\AppFramework\Db\Entity;
 
 class MailReference extends Entity {
 	protected string $contactUid = '';
+	protected ?int $dispatchId = null;
 	protected ?string $secondaryContactUid = null;
 	protected string $fileName = '';
 	protected string $storagePath = '';
@@ -36,6 +37,7 @@ class MailReference extends Entity {
 
 	public function __construct() {
 		$this->addType('id', 'integer');
+		$this->addType('dispatchId', 'integer');
 		$this->addType('mailDate', 'datetime');
 		$this->addType('imapAccountId', 'integer');
 		$this->addType('smtpAccountId', 'integer');

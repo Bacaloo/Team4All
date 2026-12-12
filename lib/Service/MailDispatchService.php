@@ -1,0 +1,458 @@
+<?php
+declare(strict_types=1);
+namespace OCA\Team4All\Service;
+use OCP\IDBConnection;
+use OCP\IUserSession;
+use RuntimeException;
+use Throwable;
+
+/** A durable dispatch and immutable recipient snapshot, shared by UI and cron. */
+class MailDispatchService
+{
+	public function __construct(
+		private IDBConnection $db,
+		private IUserSession $session,
+		private AppAccessService $access,
+		private RecipientGroupService $groups,
+		private MailReplyService $mail,
+		private MailReferenceService $archive,
+		private ViewCacheService $viewCache,
+	) {}
+	private function owner(): string
+	{
+		return $this->session->getUser()?->getUID() ?? '';
+	}
+	private function row(string $table, array $where): ?array
+	{
+		$q = $this->db->getQueryBuilder();
+		$q->select('*')->from($table);
+		foreach ($where as $k => $v) {
+			$q->andWhere($q->expr()->eq($k, $q->createNamedParameter($v)));
+		}
+		return $q->executeQuery()->fetch() ?: null;
+	}
+	private function insert(string $table, array $values): int
+	{
+		$q = $this->db->getQueryBuilder();
+		$q->insert($table);
+		foreach ($values as $k => $v) {
+			$q->setValue($k, $q->createNamedParameter($v));
+		}
+		$q->executeStatement();
+		return (int) $q->getLastInsertId();
+	}
+	private function update(string $table, int $id, array $values): void
+	{
+		$q = $this->db->getQueryBuilder();
+		$q->update($table);
+		foreach ($values as $k => $v) {
+			$q->set($k, $q->createNamedParameter($v));
+		}
+		$q->where(
+			$q->expr()->eq('id', $q->createNamedParameter($id)),
+		)->executeStatement();
+	}
+	public function create(
+		array $ids,
+		string $additional,
+		string $fingerprint,
+		string $token,
+		array $draft,
+		array $attachments,
+	): array {
+		$this->groups->requireAccess();
+		if (
+			!$this->access->canCurrentUserAccess(
+				AppAccessService::SCOPE_DOCUMENTS_ASSIGN,
+			) ||
+			$this->owner() === ''
+		) {
+			throw new RuntimeException('Keine Versandberechtigung.');
+		}
+		if (!preg_match('/^[a-f0-9-]{32,64}$/', $token)) {
+			throw new RuntimeException(
+				'Versandkennung fehlt. Bitte Entwurf erneut öffnen.',
+			);
+		}
+		$existing = $this->row('team4all_dispatch', ['token' => $token]);
+		if ($existing) {
+			if ($existing['owner_uid'] !== $this->owner()) {
+				throw new RuntimeException('Versandkennung nicht verfügbar.');
+			}
+			return $this->result((int) $existing['id']);
+		}
+		$p = $this->groups->preview($ids, $additional);
+		if (!hash_equals($p['fingerprint'], $fingerprint)) {
+			throw new RuntimeException(
+				'Mitglieder oder Mailadressen haben sich geändert. Bitte Versandvorschau erneut prüfen.',
+			);
+		}
+		if (!$p['groups'] || !$p['recipients']) {
+			throw new RuntimeException(
+				'Bitte eine Gruppe mit mindestens einer verwendbaren Mailadresse auswählen.',
+			);
+		}
+		$id = $this->insert('team4all_dispatch', [
+			'token' => $token,
+			'owner_uid' => $this->owner(),
+			'main_path' => '',
+			'state' => 'preparing',
+			'snapshot' => json_encode($p, JSON_THROW_ON_ERROR),
+			'created_at' => time(),
+			'updated_at' => time(),
+		]);
+		try {
+			$main = $this->mail->prepareDispatchMail(
+				$id,
+				$draft,
+				implode(', ', array_column($p['groups'], 'name')),
+				'',
+				$attachments,
+				true,
+			);
+			$this->update('team4all_dispatch', $id, [
+				'main_path' => $main['storagePath'],
+			]);
+			foreach ($p['recipients'] as $r) {
+				$m = $this->mail->prepareDispatchMail(
+					$id,
+					$draft,
+					$r['email'],
+					$r['uid'],
+					$attachments,
+				);
+				$this->insert('team4all_dispatch_item', [
+					'dispatch_id' => $id,
+					'contact_uid' => $r['uid'],
+					'contact_name' => mb_substr($r['name'], 0, 255),
+					'email' => $r['email'],
+					'storage_path' => $m['storagePath'],
+					'state' => 'queued',
+					'error' => '',
+				]);
+				$this->archive->writeDispatchReceipt($m['storagePath'], [
+					'id' => $id,
+					'main_path' => $main['storagePath'],
+					'owner_uid' => $this->owner(),
+					'snapshot' => ['groups' => $p['groups']],
+					'items' => [
+						[
+							'contact_name' => $r['name'],
+							'email' => $r['email'],
+							'state' => 'queued',
+							'attempted_at' => null,
+							'error' =>
+								'Vollständiger aktueller Nachweis: ' .
+								preg_replace(
+									'/\.eml$/i',
+									'.versand.txt',
+									basename($main['storagePath']),
+								),
+						],
+					],
+				]);
+			}
+			$this->receipt($id, 'ready'); // No SMTP until every mail and the initial manifest are durable.
+			$this->update('team4all_dispatch', $id, [
+				'state' => 'ready',
+				'updated_at' => time(),
+			]);
+		} catch (Throwable $e) {
+			$this->update('team4all_dispatch', $id, ['state' => 'blocked']);
+			throw new RuntimeException(
+				'Vorbereitung angehalten; es wurde noch keine Mail dieses Vorgangs versandt. ' .
+					$e->getMessage(),
+				0,
+				$e,
+			);
+		}
+		return $this->result($id);
+	}
+	public function get(int $id): array
+	{
+		if (
+			!$this->access->canCurrentUserAccess(
+				AppAccessService::SCOPE_CONTACTS_VIEW,
+			)
+		) {
+			throw new RuntimeException('Keine Berechtigung.');
+		}
+		$d = $this->row('team4all_dispatch', ['id' => $id]);
+		if (
+			!$d ||
+			!$this->archive->findVisibleMailReferenceByStoragePath(
+				$d['main_path'],
+			)
+		) {
+			throw new RuntimeException('Versandnachweis nicht zugänglich.');
+		}
+		unset($d['token']);
+		$d['snapshot'] = json_decode(
+			$d['snapshot'],
+			true,
+			512,
+			JSON_THROW_ON_ERROR,
+		);
+		$q = $this->db->getQueryBuilder();
+		$d['items'] = $q
+			->select('*')
+			->from('team4all_dispatch_item')
+			->where(
+				$q->expr()->eq('dispatch_id', $q->createNamedParameter($id)),
+			)
+			->orderBy('id')
+			->executeQuery()
+			->fetchAll();
+		$d['canProcess'] =
+			$d['owner_uid'] === $this->owner() &&
+			$this->access->canCurrentUserAccess(
+				AppAccessService::SCOPE_DOCUMENTS_ASSIGN,
+			);
+		return $d;
+	}
+	public function recent(): array
+	{
+		if (
+			!$this->access->canCurrentUserAccess(
+				AppAccessService::SCOPE_CONTACTS_VIEW,
+			)
+		) {
+			throw new RuntimeException('Keine Berechtigung.');
+		}
+		$q = $this->db->getQueryBuilder();
+		$rows = $q
+			->select('id')
+			->from('team4all_dispatch')
+			->orderBy('id', 'DESC')
+			->setMaxResults(100)
+			->executeQuery()
+			->fetchAll();
+		$result = [];
+		foreach ($rows as $r) {
+			try {
+				$d = $this->get((int) $r['id']);
+				$result[] = [
+					'id' => $d['id'],
+					'groups' => array_column($d['snapshot']['groups'], 'name'),
+					'state' => $d['state'],
+					'created_at' => $d['created_at'],
+				];
+			} catch (RuntimeException) {
+			}
+		}
+		return $result;
+	}
+	private function receipt(int $id, ?string $state = null): array
+	{
+		$d = $this->get($id);
+		if ($state !== null) {
+			$d['state'] = $state;
+		}
+		$this->archive->writeDispatchReceipt($d['main_path'], $d);
+		return $d;
+	}
+	public function process(int $id, bool $retryFailed = false): array
+	{
+		$d = $this->get($id);
+		if (!$d['canProcess']) {
+			throw new RuntimeException(
+				'Nur der Absender darf diesen Versand fortsetzen.',
+			);
+		}
+		// An expired claim may have been accepted by SMTP. Never automatically repeat it.
+		if (
+			in_array($d['state'], ['processing', 'recovering'], true) &&
+			(int) $d['updated_at'] < time() - 600
+		) {
+			$q = $this->db->getQueryBuilder();
+			$changed = $q
+				->update('team4all_dispatch')
+				->set('state', $q->createNamedParameter('recovering'))
+				->set('updated_at', $q->createNamedParameter(time()))
+				->where($q->expr()->eq('id', $q->createNamedParameter($id)))
+				->andWhere(
+					$q
+						->expr()
+						->eq('state', $q->createNamedParameter($d['state'])),
+				)
+				->andWhere(
+					$q
+						->expr()
+						->lt(
+							'updated_at',
+							$q->createNamedParameter(time() - 600),
+						),
+				)
+				->executeStatement();
+			if ($changed) {
+				foreach ($d['items'] as $r) {
+					if ($r['state'] === 'sending') {
+						$this->update(
+							'team4all_dispatch_item',
+							(int) $r['id'],
+							[
+								'state' => 'uncertain',
+								'error' =>
+									'Unterbrochener Versand; Ausgang muss geprüft werden.',
+							],
+						);
+						$r['state'] = 'uncertain';
+						$r['error'] =
+							'Unterbrochener Versand; Ausgang muss geprüft werden.';
+						$this->archive->updateMailDeliveryStatus(
+							$r['storage_path'],
+							'uncertain',
+							$r['error'],
+						);
+						$this->archive->writeDispatchReceipt(
+							$r['storage_path'],
+							[
+								'id' => $id,
+								'main_path' => $d['main_path'],
+								'owner_uid' => $d['owner_uid'],
+								'snapshot' => [
+									'groups' => $d['snapshot']['groups'],
+								],
+								'items' => [$r],
+							],
+						);
+					}
+				}
+				$this->update('team4all_dispatch', $id, ['state' => 'ready']);
+			}
+		}
+		$q = $this->db->getQueryBuilder();
+		$allowed = $retryFailed ? ['ready', 'complete'] : ['ready'];
+		$claimed = $q
+			->update('team4all_dispatch')
+			->set('state', $q->createNamedParameter('processing'))
+			->set('updated_at', $q->createNamedParameter(time()))
+			->where($q->expr()->eq('id', $q->createNamedParameter($id)))
+			->andWhere(
+				$q
+					->expr()
+					->in(
+						'state',
+						$q->createNamedParameter(
+							$allowed,
+							\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY,
+						),
+					),
+			)
+			->executeStatement();
+		if (!$claimed) {
+			return $this->get($id);
+		}
+		try {
+			$d = $this->get($id);
+			if ($retryFailed) {
+				foreach ($d['items'] as $r) {
+					if ($r['state'] === 'failed') {
+						$this->update(
+							'team4all_dispatch_item',
+							(int) $r['id'],
+							['state' => 'queued'],
+						);
+					}
+				}
+			}
+			$item = $this->row('team4all_dispatch_item', [
+				'dispatch_id' => $id,
+				'state' => 'queued',
+			]);
+			if ($item) {
+				$this->update('team4all_dispatch_item', (int) $item['id'], [
+					'state' => 'sending',
+					'attempted_at' => time(),
+					'error' => '',
+				]);
+				$this->receipt($id); // A durable claim precedes the external side effect.
+				try {
+					$r = $this->mail->deliverDispatchMail(
+						$item['storage_path'],
+						$item['email'],
+					);
+				} catch (Throwable $e) {
+					$r = ['state' => 'uncertain', 'error' => $e->getMessage()];
+				}
+				$this->update('team4all_dispatch_item', (int) $item['id'], [
+					'state' => $r['state'],
+					'error' => mb_substr($r['error'], 0, 4000),
+				]);
+				$this->archive->updateMailDeliveryStatus(
+					$item['storage_path'],
+					$r['state'],
+					$r['error'],
+				);
+				$this->archive->writeDispatchReceipt($item['storage_path'], [
+					'id' => $id,
+					'main_path' => $d['main_path'],
+					'owner_uid' => $d['owner_uid'],
+					'snapshot' => ['groups' => $d['snapshot']['groups']],
+					'items' => [
+						array_merge($item, $r, ['attempted_at' => time()]),
+					],
+				]);
+			}
+			$pending = $this->row('team4all_dispatch_item', [
+				'dispatch_id' => $id,
+				'state' => 'queued',
+			]);
+			$nextState = $pending ? 'ready' : 'complete';
+			$d = $this->receipt($id, $nextState);
+			$states = array_column($d['items'], 'state');
+			$status = $pending
+				? 'queued'
+				: (count(
+					array_filter($states, static fn($s) => $s !== 'submitted'),
+				)
+					? 'partial'
+					: 'submitted');
+			$this->archive->updateMailDeliveryStatus($d['main_path'], $status);
+			$this->viewCache->bumpDocumentRevision();
+			// Release the claim only after all filesystem evidence is up to date.
+			$this->update('team4all_dispatch', $id, [
+				'state' => $nextState,
+				'updated_at' => time(),
+			]);
+			return $d;
+		} catch (Throwable $e) {
+			// Leave the claim intact: a subsequent recovery marks an interrupted item uncertain.
+			throw $e;
+		}
+	}
+	public function work(): array
+	{
+		$q = $this->db->getQueryBuilder();
+		return $q
+			->select('id', 'owner_uid')
+			->from('team4all_dispatch')
+			->where(
+				$q
+					->expr()
+					->in(
+						'state',
+						$q->createNamedParameter(
+							['ready', 'processing', 'recovering'],
+							\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY,
+						),
+					),
+			)
+			->orderBy('updated_at')
+			->setMaxResults(20)
+			->executeQuery()
+			->fetchAll();
+	}
+	private function result(int $id): array
+	{
+		$d = $this->get($id);
+		return [
+			'created' => true,
+			'sent' => false,
+			'dispatchId' => $id,
+			'mail' => $this->archive->getVisibleMailPayload($d['main_path']),
+			'message' =>
+				'Einzelmails wurden vorbereitet. Versand läuft im Hintergrund.',
+		];
+	}
+}
