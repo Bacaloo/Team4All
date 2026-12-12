@@ -1,5 +1,11 @@
 # Change history
 
+## 0.8.45 — layout fix, 2026-12-12
+
+- Keep Team4All contact groups inside the scrolling contact-field grid so controls cannot overlap address or other contact fields.
+- Wrap long group names within narrow contact panels.
+- Not a signed App Store release.
+
 ## 0.8.44 — source update, 2026-12-12
 
 - Add Team4All-owned contact groups, multiple memberships and group recipient chips.

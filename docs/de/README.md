@@ -1,6 +1,6 @@
 # Team4All – deutscher Einstieg
 
-Stand: **0.8.44**, Quellstand vom 12.12.2026. Noch keine App-Store-Veröffentlichung.
+Stand: **0.8.45**, Quellstand vom 12.12.2026. Noch keine App-Store-Veröffentlichung.
 
 Team4All verbindet Kontakte, Firmen und Gruppen mit Dokumenten, E-Mail, gemeinsamen Notizen und Favoriten in einer Nextcloud-Arbeitsoberfläche. Der Mehrwert liegt in der Verknüpfung: Die vorhandenen Nextcloud-Apps bleiben Grundlage für Dateien, Freigaben, Kontakte und Zusammenarbeit.
 
