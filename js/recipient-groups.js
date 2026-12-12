@@ -169,8 +169,9 @@
         if (!editor?.container || !uid) return;
         let box = editor.container.querySelector('.team4all-own-groups');
         if (!box) {
-            box = el('section', undefined, 'team4all-own-groups');
-            editor.container.append(box);
+            box = el('section', undefined, 'team4all-own-groups team4all-details__field--full');
+            const fields = editor.container.querySelector('.team4all-details__grid');
+            (fields || editor.container).append(box);
         }
         box.dataset.uid = uid;
         box.replaceChildren(

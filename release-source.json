@@ -2,15 +2,15 @@
   "app": "team4all",
   "files": {
     "LICENSES/AGPL-3.0-or-later.md": "e759409d48ed8c7d1710186d8180a602bd81bfe1d7cb6713c780e761534648c9",
-    "appinfo/info.xml": "49c34301ecf4df5996b31ed2fc28b7d761d1c8c5007182f90a398304931bbfc0",
+    "appinfo/info.xml": "b91125e6ea682a711af980febf2ea0749cfb9646f0a3ebaf7920d0ca46760aab",
     "appinfo/routes.php": "14d83b8de8f1bfe60d2b7dc74f327aa427d1849c749123a566b7bf4131869a3e",
-    "css/main.css": "1c5d0f940c318bb7fdbe01ee2aaf378146b8fa06536f44a85052cbef3791044c",
+    "css/main.css": "76611217a8f25950fe32a214e37e3790267fae92845c9e7c6a66ffbcd1abb4c3",
     "img/app-dark.svg": "b0d903b29d23af132b9c12785d42b5a04ddee5d22dd5c8fae868e188e9fbf1b6",
     "img/app.svg": "fc52b5e57c9ad970aceac43f6d4f109c86de0bd4a7046b2eb78b492840014ccb",
     "js/main.js": "510efc85a80fd44c6a5cecaf9d0fc6593e05f68d6ae23ee8a50656bdf34a6ae3",
     "js/note-images.js": "619d2eed1943cdacabc7f8659308f0e77a1e422b88f86420fc8ec85a5bd59f2f",
     "js/personal.js": "600a8875a2ba7815c9cc6df327decf2b03d0a78abcf2c71a08aa528d4b5dc9dc",
-    "js/recipient-groups.js": "71ba421292abc151191ac2835929fedede6589a2bd1afc3ad6b60e6c206cf2f1",
+    "js/recipient-groups.js": "29630a97e6180a73b29ff61e8c22db4c19306337ea792121e09f32c067539fd5",
     "lib/AppInfo/Application.php": "2268492ab09a3eea6b207d82512f58cacd35680ceb26849a08e6cff2369adf9b",
     "lib/BackgroundJob/CollectionPreparationCleanupJob.php": "2d83a7e09beb1ea9adcc83b8e10ebffa2ba039c1aeed0bdab048b67166ceb614",
     "lib/BackgroundJob/DocumentAutoObjectAssignmentQueuedJob.php": "7d8aa3f36ef11508ed11f807b5c4ace24b8e51b4fd81b2e2d0009e1fc415f58d",
@@ -122,6 +122,6 @@
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "61137891c2af1f8b65b98de8aa0aa06fd3729401",
-  "version": "0.8.44"
+  "sourceCommit": "1de3bcb8798649e807a73155c6b8d1dbcd5c424a",
+  "version": "0.8.45"
 }

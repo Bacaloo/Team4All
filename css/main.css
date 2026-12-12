@@ -1515,6 +1515,8 @@ button.team4all-contact-trigger {
 
 .team4all-details__grid {
     display: grid;
+    /* The editor scrolls; field content must retain its full layout height. */
+    flex-shrink: 0;
     grid-template-columns: 1fr;
     gap: 12px;
     min-height: 0;
@@ -2012,5 +2014,6 @@ body.team4all-collection-visible {
 .team4all-recipient-picker > div { max-height:180px; overflow:auto; }
 .team4all-recipient-picker > div > button { display:block; width:100%; text-align:left; }
 .team4all-recipient-chips button { border-radius:18px; background:var(--color-primary-element-light,#e8f2f8); }
-.team4all-own-groups { margin-top:16px; display:flex; flex-direction:column; gap:8px; }
+.team4all-own-groups { min-width:0; display:flex; flex-direction:column; gap:8px; }
+.team4all-own-groups button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 #team4all-mail-recipient-groups small { display:block; white-space:normal; }
