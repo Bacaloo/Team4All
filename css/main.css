@@ -1063,6 +1063,25 @@
     content: '';
 }
 
+/* Preserve paragraph spacing even under Nextcloud's element resets. Plain-text
+   lines remain divs/brs; adding margins to those would double their spacing. */
+.team4all-mail-reply-dialog__editor p,
+.team4all-mail-reply-dialog__editor h1,
+.team4all-mail-reply-dialog__editor h2,
+.team4all-mail-reply-dialog__editor h3,
+.team4all-mail-reply-dialog__editor h4,
+.team4all-mail-reply-dialog__editor h5,
+.team4all-mail-reply-dialog__editor h6 {
+    margin: 0 0 0.75em;
+    padding: 0;
+    font-size: inherit;
+    line-height: inherit;
+}
+
+.team4all-mail-reply-dialog__editor :is(h1, h2, h3, h4, h5, h6, b, strong) {
+    font-weight: 700;
+}
+
 /* Match MailHtmlService's inline mail styles, including Nextcloud's list reset. */
 .team4all-mail-reply-dialog__editor ul,
 .team4all-mail-reply-dialog__editor ol {
@@ -1093,6 +1112,11 @@
 .team4all-mail-reply-dialog__editor li > div:first-child,
 .team4all-mail-reply-dialog__editor li > p:first-child {
     display: inline;
+    margin: 0;
+}
+
+.team4all-mail-reply-dialog__editor li > p:not(:first-child) {
+    margin-top: 0.75em;
 }
 
 .team4all-mail-reply-dialog__editor blockquote {

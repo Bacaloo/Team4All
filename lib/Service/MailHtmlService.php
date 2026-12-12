@@ -90,6 +90,12 @@ class MailHtmlService {
 				&& strtolower($node->parentNode->tagName) === 'li' && $node->previousElementSibling === null) {
 				return '<' . $tag . ' style="display:inline">' . $children . '</' . $tag . '>';
 			}
+			if ($tag === 'p' || preg_match('/^h[1-6]$/', $tag) === 1) {
+				$heading = $tag !== 'p' ? ';font-weight:700' : '';
+				$margin = $tag === 'p' && $node->parentNode instanceof DOMElement && strtolower($node->parentNode->tagName) === 'li'
+					? '0.75em 0' : '0 0 0.75em';
+				return '<' . $tag . ' style="margin:' . $margin . ';padding:0;font-size:inherit;line-height:inherit' . $heading . '">' . $children . '</' . $tag . '>';
+			}
 			if (in_array($tag, ['p', 'div', 'b', 'strong', 'i', 'em', 'u', 'blockquote', 'table', 'tbody', 'thead', 'tfoot', 'tr', 'td', 'th'], true)) {
 				return '<' . $tag . '>' . $children . '</' . $tag . '>';
 			}

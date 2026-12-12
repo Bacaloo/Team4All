@@ -2,12 +2,12 @@
   "app": "team4all",
   "files": {
     "LICENSES/AGPL-3.0-or-later.md": "e759409d48ed8c7d1710186d8180a602bd81bfe1d7cb6713c780e761534648c9",
-    "appinfo/info.xml": "b91125e6ea682a711af980febf2ea0749cfb9646f0a3ebaf7920d0ca46760aab",
+    "appinfo/info.xml": "8116239877f2538d8a7d9a0a82c113876a1a76c7864ecb417e3ac1fbd3f587d2",
     "appinfo/routes.php": "14d83b8de8f1bfe60d2b7dc74f327aa427d1849c749123a566b7bf4131869a3e",
-    "css/main.css": "76611217a8f25950fe32a214e37e3790267fae92845c9e7c6a66ffbcd1abb4c3",
+    "css/main.css": "edc409e2d1f9d917536a141819e729e5efd86788ee48a668554706b390d60c35",
     "img/app-dark.svg": "b0d903b29d23af132b9c12785d42b5a04ddee5d22dd5c8fae868e188e9fbf1b6",
     "img/app.svg": "fc52b5e57c9ad970aceac43f6d4f109c86de0bd4a7046b2eb78b492840014ccb",
-    "js/main.js": "510efc85a80fd44c6a5cecaf9d0fc6593e05f68d6ae23ee8a50656bdf34a6ae3",
+    "js/main.js": "4ad84884bda56790e178756eb9ecae190571390a50d6b5200cda14a176ea6aad",
     "js/note-images.js": "619d2eed1943cdacabc7f8659308f0e77a1e422b88f86420fc8ec85a5bd59f2f",
     "js/personal.js": "600a8875a2ba7815c9cc6df327decf2b03d0a78abcf2c71a08aa528d4b5dc9dc",
     "js/recipient-groups.js": "29630a97e6180a73b29ff61e8c22db4c19306337ea792121e09f32c067539fd5",
@@ -94,7 +94,7 @@
     "lib/Service/IntegrityReportService.php": "3446c25ed937d546c8ff1c8ba79050963bb0210793f519d7abfa7e556216099d",
     "lib/Service/MailDispatchService.php": "19eb937662b04f052557091edbea2e6eefe8dc8940854dac161fbd2b49e1efd3",
     "lib/Service/MailDocumentImportService.php": "4b70a4dfa29b2c268dd4663c561117ed2242af2355fe56b2a0ffc7c11c26f03c",
-    "lib/Service/MailHtmlService.php": "cc1c83cd38c45acf7f03cbe2436cc8f4a3dd7de5782a3011da4af60bdd6d93bd",
+    "lib/Service/MailHtmlService.php": "fd440283d3c0b425f8328cdb359fcc71cf708c518c8942198755bc5998eee725",
     "lib/Service/MailReferenceService.php": "a764555b1fd380675941a56ad109b4956f00cfb8ced4bbe50d5cc110b012d68b",
     "lib/Service/MailReplyService.php": "e10009a62d927c05e5a1743bc6d140299ce5d7ca0baab823c2e5cb9e047b266c",
     "lib/Service/MailSettingsService.php": "a209b38fee8c32084da5243c1e83fb041f55de81ecbd345753c0cb09d38a99e3",
@@ -122,6 +122,6 @@
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "1de3bcb8798649e807a73155c6b8d1dbcd5c424a",
-  "version": "0.8.45"
+  "sourceCommit": "e531dec12d2fa32ea19138aee841734f2f7f076b",
+  "version": "0.8.46"
 }

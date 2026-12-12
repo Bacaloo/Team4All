@@ -5884,12 +5884,18 @@
             if (['b', 'strong', 'i', 'em', 'u', 'ul', 'ol', 'li', 'blockquote', 'table', 'thead', 'tbody', 'tfoot', 'tr', 'td', 'th'].includes(tag)) {
                 return `<${tag}>${children}</${tag}>`;
             }
-            if (tag === 'div' || tag === 'p') {
-                return `<div>${children || '<br>'}</div>`;
+            if (tag === 'div' || tag === 'p' || /^h[1-6]$/.test(tag)) {
+                // Paragraphs carry spacing; divs also represent single lines in
+                // existing messages and must not acquire paragraph margins.
+                return `<${tag}>${children || '<br>'}</${tag}>`;
             }
             if (tag === 'span' || tag === 'font') {
                 const color = normalizeReplyColor(node.getAttribute('color') || node.style?.color || '');
-                return color !== '' ? `<span style="color:${color}">${children}</span>` : children;
+                let formatted = children;
+                const weight = node.style?.fontWeight || '';
+                if (weight === 'bold' || Number.parseInt(weight, 10) >= 600) formatted = `<strong>${formatted}</strong>`;
+                if (node.style?.fontStyle === 'italic') formatted = `<em>${formatted}</em>`;
+                return color !== '' ? `<span style="color:${color}">${formatted}</span>` : formatted;
             }
             return children;
         };
@@ -9036,6 +9042,14 @@
     }
 
     if (mailReplyEditor) {
+        mailReplyEditor.addEventListener('paste', event => {
+            const html = event.clipboardData?.getData('text/html') || '';
+            if (html === '') return; // Plain-text paste keeps the browser's line breaks.
+            event.preventDefault();
+            // Import structure instead of foreign page styles. The same sanitizer
+            // is used again when sending and when loading a reply/forward.
+            insertHtmlIntoMailReplyEditor(html);
+        });
         mailReplyEditor.addEventListener('input', () => {
             syncMailReplyPlainBody();
         });
