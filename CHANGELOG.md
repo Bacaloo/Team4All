@@ -1,5 +1,12 @@
 # Change history
 
+## 0.8.46 — mail formatting, 2026-12-12
+
+- Preserve paragraph spacing, headings, bold and italic text when pasting formatted content into the mail editor.
+- Keep paragraph spacing in sent and archived mail, including replies and forwards.
+- Preserve plain-text paste, selection replacement and undo; remove foreign page layout attributes.
+- Not a signed App Store release.
+
 ## 0.8.45 — layout fix, 2026-12-12
 
 - Keep Team4All contact groups inside the scrolling contact-field grid so controls cannot overlap address or other contact fields.
