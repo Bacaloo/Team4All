@@ -1,6 +1,6 @@
 # Team4All – deutscher Einstieg
 
-Stand: **0.8.39**, Veröffentlichungsvorbereitung vom 07.12.2026. Noch keine App-Store-Veröffentlichung.
+Stand: **0.8.44**, Quellstand vom 12.12.2026. Noch keine App-Store-Veröffentlichung.
 
 Team4All verbindet Kontakte, Firmen und Gruppen mit Dokumenten, E-Mail, gemeinsamen Notizen und Favoriten in einer Nextcloud-Arbeitsoberfläche. Der Mehrwert liegt in der Verknüpfung: Die vorhandenen Nextcloud-Apps bleiben Grundlage für Dateien, Freigaben, Kontakte und Zusammenarbeit.
 
@@ -19,3 +19,5 @@ Empfehlung zur Pflege: Die englischen Anleitungen sind die gemeinsame fachliche 
 Eine isolierte Neuinstallation auf Nextcloud 35.0.3 mit PHP 8.4.25 und SQLite wurde mit synthetischen Daten geprüft, einschließlich des anschließenden Upgrades von 0.8.38 auf Kandidat 0.8.39. Dies belegt keine vollständige Unterstützung von Nextcloud 32–35. Für diesen Vorbereitungsstand das helle Theme verwenden: Im Dark Mode bestehen noch erhebliche Textkontrastprobleme in Teilen der Fachoberfläche. Sicherheitslücken bitte niemals in öffentlichen Issues melden; den aktuellen Status der vertraulichen Meldewege beschreibt die [Sicherheitsrichtlinie](../../SECURITY.md).
 
 Das freigegebene [Team4All-Produktlogo und seine Herkunft](../branding/README.md) sind getrennt von den technischen Nextcloud-Anwendungssymbolen dokumentiert.
+
+Seit 0.8.44 verwaltet **Team4All-Gruppen** eigene Kontaktgruppen mit Mehrfachzugehörigkeit. Im Mailformular erscheinen Gruppen als Empfängerchips. Nach Prüfung der Empfängervorschau erhält jeder Kontakt eine separate Mail an eine ausgewählte Adresse; andere Mitgliederadressen stehen nicht im Mailheader. **Versandnachweise** zeigt die historischen Kontakte, Adressen und Ergebnisse. Interne Text- und JSON-Nachweise liegen zusätzlich bei den archivierten Mails. Bedienung und Grenzen stehen im Abschnitt „Team4All contact groups“ der [Nutzungsanleitung](../../USAGE.md).

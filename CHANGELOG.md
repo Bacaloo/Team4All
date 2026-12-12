@@ -1,5 +1,13 @@
 # Change history
 
+## 0.8.44 — source update, 2026-12-12
+
+- Add Team4All-owned contact groups, multiple memberships and group recipient chips.
+- Expand group mail into separate, single-recipient messages with a reviewed address snapshot and duplicate-contact suppression.
+- Archive delivery evidence alongside mail, continue prepared dispatches through background jobs, and retry definite failures without repeating ambiguous deliveries.
+- Keep group membership independent of CardDAV categories.
+- Not a signed App Store release.
+
 ## 0.8.43 — preparation candidate, 2026-12-11
 
 - Show recipient suggestions only after a non-whitespace character is entered, including each additional recipient. Empty fields no longer trigger searches.

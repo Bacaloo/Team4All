@@ -8,7 +8,7 @@ Team4All is an integrated workspace for teams using Nextcloud. It connects peopl
 
 Nextcloud provides the underlying files, sharing, address books and connected applications. Team4All adds the relationships and workflows between them; it does not replace these applications.
 
-**Current source: 0.8.39, preparation version. No App Store release is available yet.** The interface is currently predominantly German. [Deutscher Einstieg](docs/de/README.md).
+**Current source: 0.8.44. No App Store release is available yet.** The interface is currently predominantly German. [Deutscher Einstieg](docs/de/README.md).
 
 - [Requirements and tested configuration](REQUIREMENTS.md)
 - [Installation and first setup](INSTALL.md)
