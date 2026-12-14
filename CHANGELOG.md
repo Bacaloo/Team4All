@@ -1,5 +1,14 @@
 # Change history
 
+## 0.8.47 — scheduled outgoing mail, 2026-12-14
+
+- Optionally choose a future date and minute for new mail, replies, forwards and group dispatches.
+- Store the message and attachments before delivery, and process due or overdue messages without an active browser session.
+- Show the scheduled time and allow the sender to withdraw a planned dispatch before processing starts.
+- Provide a dedicated `occ team4all:mail-dispatch` command for a five-minute server scheduler, alongside the Nextcloud background job.
+- Preserve Cc/Bcc envelopes, group isolation and protection against repeated or ambiguous delivery attempts.
+- Not a signed App Store release.
+
 ## 0.8.46 — mail formatting, 2026-12-12
 
 - Preserve paragraph spacing, headings, bold and italic text when pasting formatted content into the mail editor.

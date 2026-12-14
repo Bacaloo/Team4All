@@ -17,6 +17,7 @@ class MailDispatchService
 		private MailReplyService $mail,
 		private MailReferenceService $archive,
 		private ViewCacheService $viewCache,
+		private MailScheduleService $schedule,
 	) {}
 	private function owner(): string
 	{
@@ -59,6 +60,7 @@ class MailDispatchService
 		string $token,
 		array $draft,
 		array $attachments,
+		string $scheduledAt = '',
 	): array {
 		$this->groups->requireAccess();
 		if (
@@ -81,6 +83,7 @@ class MailDispatchService
 			}
 			return $this->result((int) $existing['id']);
 		}
+		$dueAt = $this->schedule->parse($scheduledAt);
 		$p = $this->groups->preview($ids, $additional);
 		if (!hash_equals($p['fingerprint'], $fingerprint)) {
 			throw new RuntimeException(
@@ -97,6 +100,7 @@ class MailDispatchService
 			'owner_uid' => $this->owner(),
 			'main_path' => '',
 			'state' => 'preparing',
+			'due_at' => $dueAt,
 			'snapshot' => json_encode($p, JSON_THROW_ON_ERROR),
 			'created_at' => time(),
 			'updated_at' => time(),
@@ -152,9 +156,9 @@ class MailDispatchService
 					],
 				]);
 			}
-			$this->receipt($id, 'ready'); // No SMTP until every mail and the initial manifest are durable.
+			$this->receipt($id, $dueAt !== null ? 'scheduled' : 'ready'); // No SMTP until every mail and the initial manifest are durable.
 			$this->update('team4all_dispatch', $id, [
-				'state' => 'ready',
+				'state' => $dueAt !== null ? 'scheduled' : 'ready',
 				'updated_at' => time(),
 			]);
 		} catch (Throwable $e) {
@@ -168,6 +172,54 @@ class MailDispatchService
 		}
 		return $this->result($id);
 	}
+	/** Archive the complete message and attachments before it becomes eligible for cron. */
+	public function scheduleMessage(string $token, array $draft, array $attachments, string $scheduledAt): array {
+		if ($this->owner() === '' || !$this->access->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_ASSIGN)) {
+			throw new RuntimeException('Keine Versandberechtigung.');
+		}
+		if (!preg_match('/^[a-f0-9-]{32,64}$/D', $token)) {
+			throw new RuntimeException('Versandkennung fehlt. Bitte Entwurf erneut öffnen.');
+		}
+		$existing = $this->row('team4all_dispatch', ['token' => $token]);
+		if ($existing) {
+			if ($existing['owner_uid'] !== $this->owner()) { throw new RuntimeException('Versandkennung nicht verfügbar.'); }
+			return $this->result((int)$existing['id']);
+		}
+		$dueAt = $this->schedule->parse($scheduledAt);
+		if ($dueAt === null) { throw new RuntimeException('Versandtermin fehlt.'); }
+		$snapshot = ['mode' => 'message', 'subject' => $draft['subject'], 'groups' => [], 'skipped' => []];
+		$id = $this->insert('team4all_dispatch', [
+			'token' => $token, 'owner_uid' => $this->owner(), 'main_path' => '', 'state' => 'preparing',
+			'due_at' => $dueAt, 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR),
+			'created_at' => time(), 'updated_at' => time(),
+		]);
+		try {
+			$r = $this->mail->sendReply(
+				(string)$draft['replyToStoragePath'], (int)$draft['smtpAccountId'],
+				(string)$draft['to'], (string)$draft['cc'], (string)$draft['bcc'],
+				(string)$draft['subject'], (string)$draft['body'], (string)$draft['bodyHtml'],
+				(string)$draft['inReplyTo'], (string)$draft['referencesHeader'],
+				(string)$draft['contactUid'], (string)$draft['secondaryContactUid'],
+				(bool)$draft['private'], $attachments, $id,
+			);
+			if (!($r['created'] ?? false)) { throw new RuntimeException($r['message'] ?: 'Archivierung fehlgeschlagen.'); }
+			$path = $r['mail']['storagePath'];
+			$snapshot['envelope'] = $r['envelopeRecipients']; // Includes Bcc; never written to transmitted MIME headers.
+			$snapshot['rawSha256'] = $r['rawSha256'];
+			$this->update('team4all_dispatch', $id, ['main_path' => $path, 'snapshot' => json_encode($snapshot, JSON_THROW_ON_ERROR)]);
+			$this->insert('team4all_dispatch_item', [
+				'dispatch_id' => $id, 'contact_uid' => $draft['contactUid'], 'contact_name' => 'E-Mail',
+				'email' => '', 'storage_path' => $path, 'state' => 'queued', 'error' => '',
+			]);
+			$this->receipt($id, 'scheduled');
+			$this->update('team4all_dispatch', $id, ['state' => 'scheduled', 'updated_at' => time()]);
+		} catch (Throwable $e) {
+			$this->update('team4all_dispatch', $id, ['state' => 'blocked']);
+			throw new RuntimeException('Versandplanung angehalten; es wurde keine Mail versandt. ' . $e->getMessage(), 0, $e);
+		}
+		return $this->result($id);
+	}
+
 	public function get(int $id): array
 	{
 		if (
@@ -208,6 +260,8 @@ class MailDispatchService
 			$this->access->canCurrentUserAccess(
 				AppAccessService::SCOPE_DOCUMENTS_ASSIGN,
 			);
+		$d['canCancel'] = $d['canProcess'] && $d['state'] === 'scheduled';
+		$d['canProcess'] = $d['canProcess'] && ($d['due_at'] === null || (int)$d['due_at'] <= time());
 		return $d;
 	}
 	public function recent(): array
@@ -236,6 +290,8 @@ class MailDispatchService
 					'groups' => array_column($d['snapshot']['groups'], 'name'),
 					'state' => $d['state'],
 					'created_at' => $d['created_at'],
+					'due_at' => $d['due_at'],
+					'subject' => $d['snapshot']['subject'] ?? '',
 				];
 			} catch (RuntimeException) {
 			}
@@ -254,6 +310,9 @@ class MailDispatchService
 	public function process(int $id, bool $retryFailed = false): array
 	{
 		$d = $this->get($id);
+		if ($d['due_at'] !== null && (int)$d['due_at'] > time()) {
+			throw new RuntimeException('Der Versandtermin ist noch nicht erreicht.');
+		}
 		if (!$d['canProcess']) {
 			throw new RuntimeException(
 				'Nur der Absender darf diesen Versand fortsetzen.',
@@ -322,7 +381,7 @@ class MailDispatchService
 			}
 		}
 		$q = $this->db->getQueryBuilder();
-		$allowed = $retryFailed ? ['ready', 'complete'] : ['ready'];
+		$allowed = $retryFailed ? ['ready', 'scheduled', 'complete'] : ['ready', 'scheduled'];
 		$claimed = $q
 			->update('team4all_dispatch')
 			->set('state', $q->createNamedParameter('processing'))
@@ -339,6 +398,7 @@ class MailDispatchService
 						),
 					),
 			)
+			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter(time()))))
 			->executeStatement();
 		if (!$claimed) {
 			return $this->get($id);
@@ -371,6 +431,8 @@ class MailDispatchService
 					$r = $this->mail->deliverDispatchMail(
 						$item['storage_path'],
 						$item['email'],
+						($d['snapshot']['mode'] ?? '') === 'message' ? $d['snapshot']['envelope'] : [],
+						(string)($d['snapshot']['rawSha256'] ?? ''),
 					);
 				} catch (Throwable $e) {
 					$r = ['state' => 'uncertain', 'error' => $e->getMessage()];
@@ -421,6 +483,26 @@ class MailDispatchService
 			throw $e;
 		}
 	}
+	public function cancel(int $id): array {
+		$d = $this->get($id);
+		if (!$d['canCancel']) { throw new RuntimeException('Dieser geplante Versand kann nicht zurückgenommen werden.'); }
+		$q = $this->db->getQueryBuilder();
+		$changed = $q->update('team4all_dispatch')
+			->set('state', $q->createNamedParameter('cancelled'))
+			->set('updated_at', $q->createNamedParameter(time()))
+			->where($q->expr()->eq('id', $q->createNamedParameter($id)))
+			->andWhere($q->expr()->eq('state', $q->createNamedParameter('scheduled')))->executeStatement();
+		if (!$changed) { throw new RuntimeException('Der Versand hat bereits begonnen.'); }
+		foreach ($d['items'] as $item) {
+			$this->update('team4all_dispatch_item', (int)$item['id'], ['state' => 'cancelled']);
+			$this->archive->updateMailDeliveryStatus($item['storage_path'], 'cancelled');
+		}
+		$this->archive->updateMailDeliveryStatus($d['main_path'], 'cancelled');
+		$this->receipt($id);
+		$this->viewCache->bumpDocumentRevision();
+		return $this->get($id);
+	}
+
 	public function work(): array
 	{
 		$q = $this->db->getQueryBuilder();
@@ -433,13 +515,13 @@ class MailDispatchService
 					->in(
 						'state',
 						$q->createNamedParameter(
-							['ready', 'processing', 'recovering'],
+							['ready', 'scheduled', 'processing', 'recovering'],
 							\OCP\DB\QueryBuilder\IQueryBuilder::PARAM_STR_ARRAY,
 						),
 					),
 			)
+			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter(time()))))
 			->orderBy('updated_at')
-			->setMaxResults(20)
 			->executeQuery()
 			->fetchAll();
 	}
@@ -450,9 +532,10 @@ class MailDispatchService
 			'created' => true,
 			'sent' => false,
 			'dispatchId' => $id,
+			'dueAt' => $d['due_at'],
 			'mail' => $this->archive->getVisibleMailPayload($d['main_path']),
 			'message' =>
-				'Einzelmails wurden vorbereitet. Versand läuft im Hintergrund.',
+				$d['due_at'] !== null ? 'Versandtermin gespeichert. Die Mail wird automatisch versandt.' : 'Einzelmails wurden vorbereitet. Versand läuft im Hintergrund.',
 		];
 	}
 }

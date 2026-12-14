@@ -149,6 +149,7 @@ class MailReplyService {
 		string $secondaryContactUid = '',
 		bool $private = false,
 		array $attachments = [],
+		?int $dispatchId = null,
 	): array {
 		$account = $this->imapAccountService->getSmtpAccountForCurrentUser($smtpAccountId);
 		if (!$account instanceof ImapAccount) {
@@ -186,15 +187,18 @@ class MailReplyService {
 		}
 		$sendError = '';
 		$smtpResponse = '';
-		try {
-			$smtpResponse = $this->sendSmtp($account, $fromAddress, $recipients, $rawMail);
-			$sent = true;
-		} catch (Throwable $throwable) {
-			$sent = false;
-			$sendError = $throwable->getMessage();
+		$sent = false;
+		if ($dispatchId === null) {
+			try {
+				$smtpResponse = $this->sendSmtp($account, $fromAddress, $recipients, $rawMail);
+				$sent = true;
+			} catch (Throwable $throwable) {
+				$sendError = $throwable->getMessage();
+			}
 		}
 
 		$result = $this->mailReferenceService->importRawMailContent($rawMail, [
+			'dispatchId' => $dispatchId,
 			'subject' => $subject,
 			'from' => $this->formatAddressHeader($fromAddress, trim((string)$account->getSenderName())),
 			'to' => implode(', ', $recipients),
@@ -205,17 +209,19 @@ class MailReplyService {
 			'referencesHeader' => $referencesHeader,
 			'replyToStoragePath' => $replyToStoragePath,
 			'smtpAccountId' => $smtpAccountId,
-			'deliveryStatus' => $sent ? 'submitted' : 'failed',
+			'deliveryStatus' => $dispatchId !== null ? 'queued' : ($sent ? 'submitted' : 'failed'),
 			'deliveryError' => $sent ? $smtpResponse : $sendError,
-			'deliveryAttemptedAt' => $now,
+			'deliveryAttemptedAt' => $dispatchId !== null ? null : $now,
 			'sourceType' => 'file',
 		], $contactUid, $private, $secondaryContactUid);
 
 		return [
+			'envelopeRecipients' => $recipients,
+			'rawSha256' => hash('sha256', $rawMail),
 			'sent' => $sent,
 			'created' => (bool)($result['created'] ?? false),
 			'mail' => is_array($result['mail'] ?? null) ? $result['mail'] : null,
-			'message' => $sent
+			'message' => ($sent || $dispatchId !== null)
 				? ''
 				: 'Die Mail wurde archiviert, konnte aber nicht versendet werden: ' . $sendError,
 		];
@@ -281,13 +287,13 @@ class MailReplyService {
 	}
 
 	/** Caller owns the database delivery claim; this method must never be called twice for it. */
-	public function deliverDispatchMail(string $path, string $email): array
+	public function deliverDispatchMail(string $path, string $email, array $envelope = [], string $rawSha256 = ''): array
 	{
 		$r = $this->mailReferenceService->findVisibleMailReferenceByStoragePath(
 			$path,
 		);
 		if (!$r || !$r->getDispatchId()) {
-			throw new RuntimeException('Archivierte Gruppen-Einzelmail fehlt.');
+			throw new RuntimeException('Archivierte Mail des Versandauftrags fehlt.');
 		}
 		$account = $this->imapAccountService->getSmtpAccountForCurrentUser(
 			(int) $r->getSmtpAccountId(),
@@ -299,7 +305,16 @@ class MailReplyService {
 			];
 		}
 		$raw = $this->mailReferenceService->readVisibleRawMailContent($r);
-		if ($this->extractRecipientsFromRawMail($raw) !== [$email]) {
+		if ($envelope !== []) {
+			if (!hash_equals($rawSha256, hash('sha256', $raw))) {
+				throw new RuntimeException('Die archivierte Mail wurde nach der Versandplanung verändert.');
+			}
+			foreach ($envelope as $recipient) {
+				if (!is_string($recipient) || !filter_var($recipient, FILTER_VALIDATE_EMAIL)) {
+					throw new RuntimeException('Gespeicherte Empfängeradresse ist ungültig.');
+				}
+			}
+		} elseif ($this->extractRecipientsFromRawMail($raw) !== [$email]) {
 			throw new RuntimeException(
 				'Einzelempfänger stimmt nicht mit der archivierten Mail überein.',
 			);
@@ -308,7 +323,7 @@ class MailReplyService {
 			$reply = $this->sendSmtp(
 				$account,
 				(string) $account->getEmailAddress(),
-				[$email],
+				$envelope ?: [$email],
 				$raw,
 			);
 			return ['state' => 'submitted', 'error' => $reply];

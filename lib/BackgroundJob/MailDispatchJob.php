@@ -17,13 +17,17 @@ class MailDispatchJob extends TimedJob
 		private LoggerInterface $logger,
 	) {
 		parent::__construct($time);
-		$this->setInterval(60);
+		$this->setInterval(300);
 		$this->setAllowParallelRuns(false);
 	}
 	protected function run($argument): void
 	{
+		$this->runBatch();
+	}
+
+	public function runBatch(): void
+	{
 		$previous = $this->session->getUser();
-		$deadline = time() + 45;
 		try {
 			foreach ($this->dispatch->work() as $row) {
 				$u = $this->users->get($row['owner_uid']);
@@ -34,15 +38,12 @@ class MailDispatchJob extends TimedJob
 				try {
 					do {
 						$d = $this->dispatch->process((int) $row['id']);
-					} while ($d['state'] === 'ready' && time() < $deadline);
+					} while ($d['state'] === 'ready');
 				} catch (\Throwable $e) {
 					$this->logger->warning('Team4All dispatch paused', [
 						'dispatchId' => $row['id'],
 						'exception' => $e,
 					]);
-				}
-				if (time() >= $deadline) {
-					break;
 				}
 			}
 		} finally {

@@ -197,6 +197,28 @@
     const mailReplyAttachmentFiles = document.getElementById('team4all-mail-reply-attachment-files');
     const mailReplyAttachmentsList = document.getElementById('team4all-mail-reply-attachments');
     const mailReplySendButton = document.getElementById('team4all-mail-reply-send');
+    const mailScheduledAt = document.getElementById('team4all-mail-scheduled-at');
+    const scheduleTimezone = document.getElementById('team4all-mail-schedule-timezone');
+    if (scheduleTimezone) scheduleTimezone.textContent = `Zeitzone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;
+    const localMinute = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+    const updateMailSchedule = () => {
+        if (mailScheduledAt) mailScheduledAt.min = localMinute(new Date((Math.floor(Date.now() / 60000) + 1) * 60000));
+        if (mailReplySendButton) mailReplySendButton.textContent = mailScheduledAt?.value ? 'Versand planen und archivieren' : 'Senden und archivieren';
+    };
+    mailScheduledAt?.addEventListener('focus', updateMailSchedule);
+    mailScheduledAt?.addEventListener('input', updateMailSchedule);
+    updateMailSchedule();
+    const selectedMailSchedule = () => {
+        if (!mailScheduledAt) return '';
+        if (mailScheduledAt.validity.badInput) throw new Error('Bitte Datum und Uhrzeit vollständig angeben.');
+        if (!mailScheduledAt.value) return '';
+        const date = new Date(mailScheduledAt.value);
+        if (!Number.isFinite(date.getTime()) || localMinute(date) !== mailScheduledAt.value || date.getTime() <= Date.now()) {
+            throw new Error('Bitte einen gültigen Versandtermin in der Zukunft wählen.');
+        }
+        return date.toISOString();
+    };
+
 
     const notesEmpty = document.getElementById('team4all-notes-empty');
     const notesSingle = document.getElementById('team4all-notes-single');
@@ -1159,7 +1181,7 @@
 
     let mailReplyBaseline = null;
     const mailReplySnapshot = () => JSON.stringify([
-        ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody].map(field => field?.value || ''),
+        ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody, mailScheduledAt].map(field => field?.value || ''),
         mailReplyEditor?.innerHTML || '',
         activeMailReplyAttachments.map(attachment => attachment.key),
         window.Team4AllRecipients?.snapshot() || [],
@@ -1189,11 +1211,12 @@
         mailReplyDialog.hidden = true;
         mailReplyDialog.style.display = 'none';
         activeMailReplyState = null;
-        [mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody].forEach((field) => {
+        [mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody, mailScheduledAt].forEach((field) => {
             if (field) {
                 field.value = '';
             }
         });
+        updateMailSchedule();
         [mailReplySender, mailReplyTextBlock].forEach((field) => {
             if (field) {
                 field.replaceChildren();
@@ -6331,13 +6354,14 @@
         if (!activeMailReplyState || mailReplySendUrl === '') {
             return;
         }
+        const scheduledAt = selectedMailSchedule();
         validateMailReplyAttachments();
         if (mailReplySendButton) {
             mailReplySendButton.disabled = true;
         }
-        setMailReplyMessage('Mail wird gesendet...');
+        setMailReplyMessage(scheduledAt ? 'Versandtermin wird gespeichert...' : 'Mail wird gesendet...');
         const draft = activeMailReplyState.draft || {};
-        const groupPlan = await window.Team4AllRecipients?.prepare(mailReplyTo?.value || '');
+        const groupPlan = await window.Team4AllRecipients?.prepare(mailReplyTo?.value || '', scheduledAt);
         if (groupPlan === false) { mailReplySendButton.disabled = false; setMailReplyMessage('Versand abgebrochen.'); return; }
         if (!groupPlan && activeMailReplyState.mode === 'compose' && !draft.composeContactHadEmail) {
             const recipientEmail = emailAddressesFromText(mailReplyTo ? mailReplyTo.value : '')[0] || '';
@@ -6349,7 +6373,7 @@
             draft.composeContactHadEmail = true;
             draft.composeContactOption = updatedOption || draft.composeContactOption;
         }
-        setMailReplyMessage('Mail wird gesendet...');
+        setMailReplyMessage(scheduledAt ? 'Versandtermin wird gespeichert...' : 'Mail wird gesendet...');
         syncMailReplyPlainBody();
         const bodyHtml = mailReplyEditor ? sanitizeReplyHtmlSource(mailReplyEditor.innerHTML) : '';
         const formData = new FormData();
@@ -6366,6 +6390,11 @@
         formData.append('contactUid', draft.contactUid || '');
         formData.append('secondaryContactUid', draft.secondaryContactUid || '');
         formData.append('private', draft.private ? '1' : '0');
+        formData.append('scheduledAt', scheduledAt);
+        if (scheduledAt && !groupPlan) {
+            activeMailReplyState.dispatchToken ||= crypto.randomUUID();
+            formData.append('dispatchToken', activeMailReplyState.dispatchToken);
+        }
         if (groupPlan) { formData.append('recipientGroupIds', JSON.stringify(groupPlan.ids)); formData.append('recipientFingerprint', groupPlan.fingerprint); formData.append('dispatchToken', groupPlan.token); }
         formData.append('mailAttachmentPaths', JSON.stringify(activeMailReplyAttachments
             .filter((attachment) => attachment.type === 'nextcloud' && attachment.path)
@@ -6748,8 +6777,8 @@
             actions.className = 'team4all-document-list__assignment team4all-mail-list__actions';
             if (currentMailListKind === 'imap') {
                 actions.textContent = 'IMAP';
-            } else if (mailEntry?.dispatchId && ['queued', 'sending', 'uncertain', 'partial', 'blocked'].includes(mailEntry.deliveryStatus)) {
-                actions.textContent = { queued: 'wartet', sending: 'Versand läuft', uncertain: 'Ausgang unklar', partial: 'Nachweis prüfen', blocked: 'angehalten' }[mailEntry.deliveryStatus];
+            } else if (mailEntry?.dispatchId && ['queued', 'sending', 'uncertain', 'partial', 'blocked', 'cancelled'].includes(mailEntry.deliveryStatus)) {
+                actions.textContent = { queued: 'wartet', sending: 'Versand läuft', uncertain: 'Ausgang unklar', partial: 'Nachweis prüfen', blocked: 'angehalten', cancelled: 'zurückgenommen' }[mailEntry.deliveryStatus];
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'failed') {
                 actions.textContent = 'Fehler';
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'submitted') {

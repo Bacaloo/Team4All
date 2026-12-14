@@ -113,4 +113,9 @@ class RecipientGroupController extends Controller
 			fn() => $this->dispatch->process($id, $retryFailed),
 		);
 	}
+	#[NoAdminRequired]
+	public function cancel(int $id): JSONResponse {
+		return $this->respond(fn() => $this->dispatch->cancel($id));
+	}
+
 }

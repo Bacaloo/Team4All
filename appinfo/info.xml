@@ -5,7 +5,7 @@
   <name>Team4All</name>
   <summary>Teamarbeit für alle im Unternehmen</summary>
   <description>Team4All verbindet CardDAV-Kontakte, gemeinsame Dokumente, E-Mail und Notizen in einer integrierten Nextcloud-Arbeitsumgebung. Die vorhandenen Nextcloud-Apps bleiben Grundlage der Zusammenarbeit.</description>
-  <version>0.8.46</version>
+  <version>0.8.47</version>
   <licence>AGPL-3.0-or-later</licence>
   <author>Mark Letford</author>
   <namespace>Team4All</namespace>
@@ -16,6 +16,9 @@
   <dependencies>
     <nextcloud min-version="32" max-version="35"/>
   </dependencies>
+  <commands>
+    <command>OCA\Team4All\Command\MailDispatchCommand</command>
+  </commands>
   <repair-steps>
     <install>
       <step>OCA\Team4All\Repair\EnsureTeam4AllStructure</step>

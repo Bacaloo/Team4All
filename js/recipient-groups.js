@@ -358,6 +358,8 @@
         select.disabled = false;
     };
     const stateLabels = {
+        scheduled: 'geplant',
+        cancelled: 'zurückgenommen',
         queued: 'Wartet',
         sending: 'Wird versendet / Ausgang noch unbestätigt',
         submitted: 'An Mailserver übergeben',
@@ -398,7 +400,7 @@
         });
         return t;
     };
-    const prepare = async (additional) => {
+    const prepare = async (additional, scheduledAt = '') => {
         if (!chosen.length) return null;
         if (
             ['cc', 'bcc'].some((k) =>
@@ -421,6 +423,7 @@
             );
         return new Promise((resolve) => {
             const { d, content } = modal('Gruppenversand prüfen');
+            if (scheduledAt) content.append(el('p', 'Geplanter Versand: ' + new Date(scheduledAt).toLocaleString()));
             content.append(
                 el(
                     'p',
@@ -449,7 +452,7 @@
                 );
             let accepted = false;
             content.append(
-                button(p.recipients.length + ' Einzelmails senden', () => {
+                button(p.recipients.length + (scheduledAt ? ' Einzelmails einplanen' : ' Einzelmails senden'), () => {
                     accepted = true;
                     d.close();
                     resolve({ ids, fingerprint: p.fingerprint, token });
@@ -475,12 +478,18 @@
             content.replaceChildren(
                 el(
                     'p',
-                    p.snapshot.groups.map((g) => g.name).join(', ') +
+                    (p.snapshot.subject || p.snapshot.groups.map((g) => g.name).join(', ')) +
                         ' · ' +
                         (stateLabels[p.state] || p.state),
                 ),
                 recipientTable(p.items),
             );
+            if (p.due_at) content.append(el('p', 'Geplanter Versand: ' + new Date(Number(p.due_at) * 1000).toLocaleString() + ' · Prüfung alle fünf Minuten.'));
+            if (p.canCancel) content.append(button('Geplanten Versand zurücknehmen', async () => {
+                if (!window.confirm('Geplanten Versand zurücknehmen? Die archivierte Mail bleibt erhalten.')) return;
+                await request('/cancel', { id: Number(id) });
+                await render();
+            }));
             if (p.snapshot.skipped.length)
                 content.append(
                     el(
@@ -498,7 +507,7 @@
             if (p.canProcess && p.items.some((r) => r.state === 'failed'))
                 content.append(
                     button(
-                        'Nur fehlgeschlagene Einzelmails erneut senden',
+                        p.snapshot.mode === 'message' ? 'Fehlgeschlagene Mail erneut senden' : 'Nur fehlgeschlagene Einzelmails erneut senden',
                         async () => {
                             await request('/process', {
                                 id: Number(id),
@@ -518,11 +527,11 @@
             }
             if (
                 d.open &&
-                ['ready', 'processing', 'recovering', 'preparing'].includes(
+                ['ready', 'scheduled', 'processing', 'recovering', 'preparing'].includes(
                     p.state,
                 )
             )
-                timer = setTimeout(() => render().catch(error), 1500);
+                timer = setTimeout(() => render().catch(error), p.state === 'scheduled' ? 10000 : 1500);
         };
         d.addEventListener('close', () => clearTimeout(timer), { once: true });
         await render();
@@ -531,13 +540,14 @@
         const { content } = modal('Versandnachweise');
         const p = await request('/dispatches');
         if (!p.dispatches.length)
-            content.append(el('p', 'Noch keine Gruppenmails vorhanden.'));
+            content.append(el('p', 'Noch keine Versandaufträge vorhanden.'));
         p.dispatches.forEach((d) =>
             content.append(
                 button(
                     new Date(Number(d.created_at) * 1000).toLocaleString() +
                         ' · ' +
-                        d.groups.join(', ') +
+                        (d.subject || d.groups.join(', ')) +
+                        (d.due_at ? ' · geplant: ' + new Date(Number(d.due_at) * 1000).toLocaleString() : '') +
                         ' · ' +
                         (stateLabels[d.state] || d.state),
                     () => report(d.id),

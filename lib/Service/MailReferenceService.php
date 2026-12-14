@@ -240,6 +240,9 @@ class MailReferenceService {
 			'Hauptmail: ' . ($receipt['main_path'] ?? ''),
 			'',
 		];
+		if (isset($receipt['due_at'])) {
+			$lines[] = 'Geplanter Versand (UTC): ' . gmdate(DATE_ATOM, (int)$receipt['due_at']);
+		}
 		foreach ($receipt['snapshot']['groups'] ?? [] as $g) {
 			$lines[] = 'Gruppe: ' . $g['name'];
 		}
@@ -778,7 +781,7 @@ class MailReferenceService {
 
 		if ($mailReference->getDispatchId()) {
 			return ['deleted' => false, 'deletedFile' => false, 'deletedPreview' => false,
-				'message' => 'Diese Mail gehört zu einem Gruppenversand. Die zusammengehörenden Mails und Versandnachweise bleiben gemeinsam archiviert.'];
+				'message' => 'Diese Mail gehört zu einem Versandauftrag. Die zusammengehörenden Mails und Versandnachweise bleiben gemeinsam archiviert.'];
 		}
 
 		$deletedFile = false;
@@ -1091,7 +1094,7 @@ class MailReferenceService {
 
 	private function normalizeDeliveryStatus(string $status): string {
 		$status = strtolower(trim($status));
-		return in_array($status, ['submitted', 'sent', 'failed', 'queued', 'sending', 'uncertain', 'partial', 'blocked'], true) ? $status : '';
+		return in_array($status, ['submitted', 'sent', 'failed', 'queued', 'sending', 'uncertain', 'partial', 'blocked', 'cancelled'], true) ? $status : '';
 	}
 
 	private function quoteEditableMailBody(string $prefix, string $html): string {

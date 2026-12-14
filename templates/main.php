@@ -769,6 +769,14 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 					<select id="team4all-mail-reply-sender" class="team4all-details__input"></select>
 				</label>
 			</div>
+			<div class="team4all-document-dialog__section">
+				<label class="team4all-group-dialog__field team4all-document-dialog__field" for="team4all-mail-scheduled-at">
+					<span>Versandtermin (optional)</span>
+					<input id="team4all-mail-scheduled-at" type="datetime-local" step="60" class="team4all-details__input" aria-describedby="team4all-mail-schedule-hint" />
+				</label>
+				<small id="team4all-mail-schedule-hint">Leer = sofort. Geplante Mails werden alle fünf Minuten auf Fälligkeit geprüft und auch nach dem Abmelden versandt. <span id="team4all-mail-schedule-timezone"></span></small>
+			</div>
+
 			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
 					<label for="team4all-mail-reply-to">An</label>
