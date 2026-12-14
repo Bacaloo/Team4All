@@ -1,5 +1,11 @@
 # Change history
 
+## 0.8.48 — fixed scheduling boundaries, 2026-12-14
+
+- Use the same five-minute eligibility boundary for the dedicated scheduler, Nextcloud cron and manual processing requests.
+- A message planned for 10:27 becomes eligible at 10:30, even when general background jobs run between fixed timer ticks.
+- Not a signed App Store release.
+
 ## 0.8.47 — scheduled outgoing mail, 2026-12-14
 
 - Optionally choose a future date and minute for new mail, replies, forwards and group dispatches.

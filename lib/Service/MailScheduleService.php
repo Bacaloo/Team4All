@@ -9,6 +9,11 @@ use RuntimeException;
 class MailScheduleService {
 	public function __construct(private ITimeFactory $time) {}
 
+	/** Both cron entry points share fixed five-minute boundaries. */
+	public function dueCutoff(): int {
+		return intdiv($this->time->getTime(), 300) * 300;
+	}
+
 	/** The browser sends the selected local minute as an explicit UTC instant. */
 	public function parse(string $value): ?int {
 		if ($value === '') { return null; }

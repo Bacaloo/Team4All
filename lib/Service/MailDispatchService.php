@@ -261,7 +261,7 @@ class MailDispatchService
 				AppAccessService::SCOPE_DOCUMENTS_ASSIGN,
 			);
 		$d['canCancel'] = $d['canProcess'] && $d['state'] === 'scheduled';
-		$d['canProcess'] = $d['canProcess'] && ($d['due_at'] === null || (int)$d['due_at'] <= time());
+		$d['canProcess'] = $d['canProcess'] && ($d['due_at'] === null || (int)$d['due_at'] <= $this->schedule->dueCutoff());
 		return $d;
 	}
 	public function recent(): array
@@ -310,8 +310,8 @@ class MailDispatchService
 	public function process(int $id, bool $retryFailed = false): array
 	{
 		$d = $this->get($id);
-		if ($d['due_at'] !== null && (int)$d['due_at'] > time()) {
-			throw new RuntimeException('Der Versandtermin ist noch nicht erreicht.');
+		if ($d['due_at'] !== null && (int)$d['due_at'] > $this->schedule->dueCutoff()) {
+			throw new RuntimeException('Der Versandtermin ist noch nicht im fälligen Fünf-Minuten-Zeitfenster.');
 		}
 		if (!$d['canProcess']) {
 			throw new RuntimeException(
@@ -398,7 +398,7 @@ class MailDispatchService
 						),
 					),
 			)
-			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter(time()))))
+			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter($this->schedule->dueCutoff()))))
 			->executeStatement();
 		if (!$claimed) {
 			return $this->get($id);
@@ -520,7 +520,7 @@ class MailDispatchService
 						),
 					),
 			)
-			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter(time()))))
+			->andWhere($q->expr()->orX($q->expr()->isNull('due_at'), $q->expr()->lte('due_at', $q->createNamedParameter($this->schedule->dueCutoff()))))
 			->orderBy('updated_at')
 			->executeQuery()
 			->fetchAll();

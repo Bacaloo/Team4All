@@ -2,7 +2,7 @@
   "app": "team4all",
   "files": {
     "LICENSES/AGPL-3.0-or-later.md": "e759409d48ed8c7d1710186d8180a602bd81bfe1d7cb6713c780e761534648c9",
-    "appinfo/info.xml": "31d2303e5499c249b77b43de578856038537c66f7c16baec66b7d2de27bb33ff",
+    "appinfo/info.xml": "e9edcc372eaa42b91994cca3e9eb2a3d6016c70ec883a501e6209208fb83a98b",
     "appinfo/routes.php": "a30ea1e20ab63f58d9e7b4cbb5a85a22252729b9c216b48a6b56e14ec5d05778",
     "css/main.css": "edc409e2d1f9d917536a141819e729e5efd86788ee48a668554706b390d60c35",
     "img/app-dark.svg": "b0d903b29d23af132b9c12785d42b5a04ddee5d22dd5c8fae868e188e9fbf1b6",
@@ -94,12 +94,12 @@
     "lib/Service/ImapAccountService.php": "b6e16e6373d5565d3052ba4c07b9cf532187e2117f57df1cf96efba1895ab39a",
     "lib/Service/ImapMailService.php": "967b31312de05eb648118f2609ab83ca390f6464a72159292122d51873cf7d6a",
     "lib/Service/IntegrityReportService.php": "3446c25ed937d546c8ff1c8ba79050963bb0210793f519d7abfa7e556216099d",
-    "lib/Service/MailDispatchService.php": "720db1449d3aa4e5138926c73f6b6a256cb4ebb9b5f7bfbac3565ce852c9e1fe",
+    "lib/Service/MailDispatchService.php": "83b9813f03f940bef473c3f79fd3ad756c7de61f96347790b3e69cbc5945ba36",
     "lib/Service/MailDocumentImportService.php": "4b70a4dfa29b2c268dd4663c561117ed2242af2355fe56b2a0ffc7c11c26f03c",
     "lib/Service/MailHtmlService.php": "fd440283d3c0b425f8328cdb359fcc71cf708c518c8942198755bc5998eee725",
     "lib/Service/MailReferenceService.php": "28072cd582a183073cc7758374b187dfb90d774cff60f577d76b702dca73d57a",
     "lib/Service/MailReplyService.php": "a8ebcbeee451ff0c7702cfdb7df6e3858cae2e9db32602e30978dac07113bdcd",
-    "lib/Service/MailScheduleService.php": "0b9fcc68987df7c5cbd1aaf7c029a976f7a3b69db7e0e2e49bbd1762c9fd6f7c",
+    "lib/Service/MailScheduleService.php": "df36cdc97bf0584888a156aee7b511e8d6fc23ea3c5fd2a73a587ff7d71cec7c",
     "lib/Service/MailSettingsService.php": "a209b38fee8c32084da5243c1e83fb041f55de81ecbd345753c0cb09d38a99e3",
     "lib/Service/NoteImagePosition.php": "f673dbdf6d4a458e97b9367939aae610083340aa6591bd315dc334efce3ef3f1",
     "lib/Service/NoteImageProcessor.php": "62d6a94a06475105bb884c00729d473914c9d33548be9e2fed38a022e728b37a",
@@ -125,6 +125,6 @@
     "templates/personal.php": "9d7d54bf7b5455d2ab1fc9a643761341d754b9d93f4df9785d73ab8ec89b66ca"
   },
   "schema": 1,
-  "sourceCommit": "0bae90691e74db77266387f0065b6bf4bcfd2091",
-  "version": "0.8.47"
+  "sourceCommit": "4dc78d367f9cb04727235548266f14f952f2f26c",
+  "version": "0.8.48"
 }
