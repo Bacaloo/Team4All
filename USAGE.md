@@ -34,10 +34,12 @@ Prepared dispatches continue through Nextcloud background jobs after the browser
 
 ## Scheduled mail
 
-In the mail composer, **Versandtermin (optional)** accepts a future date and time to the minute. The displayed timezone is the browser's timezone. Leave it empty for immediate delivery; otherwise choose **Versand planen und archivieren**. This applies to new messages, replies, forwards and contact-group dispatches.
+At the bottom of the mail composer, click the triangle or horizontal line under **Versandtermin** to expand the optional date and time field. It accepts a future date and time to the minute. Collapsing the field keeps the chosen date visible and does not clear it. The displayed timezone is the browser's timezone. Leave it empty for immediate delivery; otherwise choose **Versand planen und archivieren**. This applies to new messages, replies, forwards and contact-group dispatches.
 
 The message, recipients and attachments are archived when the plan is saved. Delivery does not require the sender to stay logged in. In **Versandnachweise**, check the planned time and status or choose **Geplanten Versand zurücknehmen** before processing begins. The archived copy remains available. Changing the original attachment later does not change the stored message.
 
 Administrators must configure server-side background processing. The Nextcloud job checks eligible work with a 300-second interval. For a fixed five-minute cadence independent of the general job queue, schedule `php occ team4all:mail-dispatch` as the Nextcloud web-service user at minutes 00, 05, 10 and so on. The command processes all due and overdue dispatches; duplicate workers share the same database claims. For example, a chosen time of 10:27 is handled by the next run at 10:30. Server downtime delays delivery until processing resumes.
 
 The sender must remain enabled and retain permission to send using the configured SMTP account. Delivery errors and ambiguous outcomes appear in the receipt. Ambiguous submissions are not retried automatically. Scheduled and group-dispatch messages retain their connected archive evidence; per-message archive deletion remains blocked.
+
+The **Dringlichkeit** selector beside scheduling offers **Normal** (default), **Hoch** and **Niedrig**. This marks the priority of immediate, scheduled and group messages; the receiving mail application controls how it displays that priority. Priority does not change the sending date. A new draft starts with normal priority and an empty, collapsed schedule.

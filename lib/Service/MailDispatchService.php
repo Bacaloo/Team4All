@@ -76,6 +76,7 @@ class MailDispatchService
 				'Versandkennung fehlt. Bitte Entwurf erneut öffnen.',
 			);
 		}
+		MailReplyService::validatePriority((string)($draft['priority'] ?? 'normal'));
 		$existing = $this->row('team4all_dispatch', ['token' => $token]);
 		if ($existing) {
 			if ($existing['owner_uid'] !== $this->owner()) {
@@ -180,6 +181,7 @@ class MailDispatchService
 		if (!preg_match('/^[a-f0-9-]{32,64}$/D', $token)) {
 			throw new RuntimeException('Versandkennung fehlt. Bitte Entwurf erneut öffnen.');
 		}
+		MailReplyService::validatePriority((string)($draft['priority'] ?? 'normal'));
 		$existing = $this->row('team4all_dispatch', ['token' => $token]);
 		if ($existing) {
 			if ($existing['owner_uid'] !== $this->owner()) { throw new RuntimeException('Versandkennung nicht verfügbar.'); }
@@ -200,7 +202,7 @@ class MailDispatchService
 				(string)$draft['subject'], (string)$draft['body'], (string)$draft['bodyHtml'],
 				(string)$draft['inReplyTo'], (string)$draft['referencesHeader'],
 				(string)$draft['contactUid'], (string)$draft['secondaryContactUid'],
-				(bool)$draft['private'], $attachments, $id,
+				(bool)$draft['private'], $attachments, $id, (string)($draft['priority'] ?? 'normal'),
 			);
 			if (!($r['created'] ?? false)) { throw new RuntimeException($r['message'] ?: 'Archivierung fehlgeschlagen.'); }
 			$path = $r['mail']['storagePath'];

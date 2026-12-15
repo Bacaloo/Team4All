@@ -769,19 +769,12 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 					<select id="team4all-mail-reply-sender" class="team4all-details__input"></select>
 				</label>
 			</div>
-			<div class="team4all-document-dialog__section">
-				<label class="team4all-group-dialog__field team4all-document-dialog__field" for="team4all-mail-scheduled-at">
-					<span>Versandtermin (optional)</span>
-					<input id="team4all-mail-scheduled-at" type="datetime-local" step="60" class="team4all-details__input" aria-describedby="team4all-mail-schedule-hint" />
-				</label>
-				<small id="team4all-mail-schedule-hint">Leer = sofort. Geplante Mails werden alle fünf Minuten auf Fälligkeit geprüft und auch nach dem Abmelden versandt. <span id="team4all-mail-schedule-timezone"></span></small>
-			</div>
 
 			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
 					<label for="team4all-mail-reply-to">An</label>
-					<div id="team4all-mail-recipient-groups"></div>
 					<input id="team4all-mail-reply-to" type="text" class="team4all-details__input" autocomplete="off" role="combobox" aria-autocomplete="list" aria-expanded="false" aria-controls="team4all-mail-reply-to-options" />
+					<div id="team4all-mail-recipient-groups"></div>
 				</div>
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-recipient">
 					<label for="team4all-mail-reply-cc">Cc</label>
@@ -797,16 +790,6 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 					<span>Betreff</span>
 					<input id="team4all-mail-reply-subject" type="text" class="team4all-details__input" autocomplete="off" />
 				</label>
-			</div>
-			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
-				<label class="team4all-group-dialog__field team4all-document-dialog__field">
-					<span>Textbaustein</span>
-					<select id="team4all-mail-reply-textblock" class="team4all-details__input"></select>
-				</label>
-				<div class="team4all-group-dialog__field team4all-document-dialog__field">
-					<span>&nbsp;</span>
-					<button type="button" class="team4all-group-dialog__button team4all-group-dialog__button--secondary" data-team4all-mail-reply-action="insert-textblock">Einfügen</button>
-				</div>
 			</div>
 			<div class="team4all-document-dialog__section">
 				<div class="team4all-group-dialog__field team4all-document-dialog__field team4all-mail-reply-dialog__field">
@@ -826,6 +809,16 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 					<textarea id="team4all-mail-reply-body" class="team4all-mail-reply-dialog__plain" hidden></textarea>
 				</div>
 			</div>
+			<div class="team4all-document-dialog__section team4all-mail-reply-dialog__grid">
+				<label class="team4all-group-dialog__field team4all-document-dialog__field">
+					<span>Textbaustein</span>
+					<select id="team4all-mail-reply-textblock" class="team4all-details__input"></select>
+				</label>
+				<div class="team4all-group-dialog__field team4all-document-dialog__field">
+					<span>&nbsp;</span>
+					<button type="button" class="team4all-group-dialog__button team4all-group-dialog__button--secondary" data-team4all-mail-reply-action="insert-textblock">Einfügen</button>
+				</div>
+			</div>
 			<div class="team4all-document-dialog__section">
 				<div class="team4all-group-dialog__field team4all-document-dialog__field">
 					<span>Anhänge</span>
@@ -837,6 +830,27 @@ $isAdmin = (bool)($_['isAdmin'] ?? false);
 					</div>
 					<ul id="team4all-mail-reply-attachments" class="team4all-mail-reply-dialog__attachments" hidden></ul>
 				</div>
+			</div>
+			<div class="team4all-document-dialog__section team4all-mail-send-options">
+				<div class="team4all-group-dialog__field team4all-document-dialog__field">
+					<span id="team4all-mail-schedule-label">Versandtermin</span>
+					<details id="team4all-mail-schedule" class="team4all-mail-schedule">
+						<summary aria-label="Versandtermin ein- oder ausklappen"><span id="team4all-mail-schedule-summary"></span></summary>
+						<label class="team4all-group-dialog__field" for="team4all-mail-scheduled-at">
+							<span>Datum und Uhrzeit (optional)</span>
+							<input id="team4all-mail-scheduled-at" type="datetime-local" step="60" class="team4all-details__input" aria-describedby="team4all-mail-schedule-hint" />
+						</label>
+						<small id="team4all-mail-schedule-hint">Leer = sofort. Geplante Mails werden alle fünf Minuten auf Fälligkeit geprüft und auch nach dem Abmelden versandt. <span id="team4all-mail-schedule-timezone"></span></small>
+					</details>
+				</div>
+				<label class="team4all-group-dialog__field team4all-document-dialog__field" for="team4all-mail-priority">
+					<span>Dringlichkeit</span>
+					<select id="team4all-mail-priority" class="team4all-details__input">
+						<option value="normal">Normal</option>
+						<option value="high">Hoch</option>
+						<option value="low">Niedrig</option>
+					</select>
+				</label>
 			</div>
 			<div class="team4all-group-dialog__actions">
 				<button type="button" class="team4all-group-dialog__button team4all-group-dialog__button--secondary" data-team4all-mail-reply-action="cancel">Zurück</button>

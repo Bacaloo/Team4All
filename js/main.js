@@ -197,12 +197,17 @@
     const mailReplyAttachmentFiles = document.getElementById('team4all-mail-reply-attachment-files');
     const mailReplyAttachmentsList = document.getElementById('team4all-mail-reply-attachments');
     const mailReplySendButton = document.getElementById('team4all-mail-reply-send');
+    const mailPriority = document.getElementById('team4all-mail-priority');
+    const mailScheduleDetails = document.getElementById('team4all-mail-schedule');
+    const mailScheduleSummary = document.getElementById('team4all-mail-schedule-summary');
     const mailScheduledAt = document.getElementById('team4all-mail-scheduled-at');
     const scheduleTimezone = document.getElementById('team4all-mail-schedule-timezone');
     if (scheduleTimezone) scheduleTimezone.textContent = `Zeitzone: ${Intl.DateTimeFormat().resolvedOptions().timeZone}.`;
     const localMinute = date => `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}T${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
     const updateMailSchedule = () => {
         if (mailScheduledAt) mailScheduledAt.min = localMinute(new Date((Math.floor(Date.now() / 60000) + 1) * 60000));
+        if (mailScheduleSummary) mailScheduleSummary.textContent = mailScheduledAt?.value
+            ? new Date(mailScheduledAt.value).toLocaleString('de-DE', {dateStyle: 'short', timeStyle: 'short'}) : '';
         if (mailReplySendButton) mailReplySendButton.textContent = mailScheduledAt?.value ? 'Versand planen und archivieren' : 'Senden und archivieren';
     };
     mailScheduledAt?.addEventListener('focus', updateMailSchedule);
@@ -1181,7 +1186,7 @@
 
     let mailReplyBaseline = null;
     const mailReplySnapshot = () => JSON.stringify([
-        ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody, mailScheduledAt].map(field => field?.value || ''),
+        ...[mailReplySender, mailReplyTo, mailReplyCc, mailReplyBcc, mailReplySubject, mailReplyBody, mailScheduledAt, mailPriority].map(field => field?.value || ''),
         mailReplyEditor?.innerHTML || '',
         activeMailReplyAttachments.map(attachment => attachment.key),
         window.Team4AllRecipients?.snapshot() || [],
@@ -1216,6 +1221,8 @@
                 field.value = '';
             }
         });
+        if (mailPriority) mailPriority.value = 'normal';
+        if (mailScheduleDetails) mailScheduleDetails.open = false;
         updateMailSchedule();
         [mailReplySender, mailReplyTextBlock].forEach((field) => {
             if (field) {
@@ -6391,6 +6398,7 @@
         formData.append('secondaryContactUid', draft.secondaryContactUid || '');
         formData.append('private', draft.private ? '1' : '0');
         formData.append('scheduledAt', scheduledAt);
+        formData.append('priority', mailPriority?.value || 'normal');
         if (scheduledAt && !groupPlan) {
             activeMailReplyState.dispatchToken ||= crypto.randomUUID();
             formData.append('dispatchToken', activeMailReplyState.dispatchToken);

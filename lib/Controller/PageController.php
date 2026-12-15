@@ -845,6 +845,7 @@ class PageController extends Controller {
 		string $recipientFingerprint = '',
 		string $dispatchToken = '',
 		string $scheduledAt = '',
+		string $priority = 'normal',
 	): JSONResponse {
 		if (!$this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_ASSIGN)) {
 			return new JSONResponse([
@@ -854,12 +855,18 @@ class PageController extends Controller {
 			], Http::STATUS_FORBIDDEN);
 		}
 
+		try {
+			MailReplyService::validatePriority($priority);
+		} catch (\RuntimeException $e) {
+			return new JSONResponse(['created' => false, 'message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
+
 		$groupIds=json_decode($recipientGroupIds,true);
 		if (is_array($groupIds) && $groupIds!==[]) {
 			try {
 				if (trim($cc)!=='' || trim($bcc)!=='') {throw new \RuntimeException('Bei Gruppenversand bitte zusätzliche Empfänger unter An eintragen. Jede Person erhält eine eigene Mail.');}
 				$result=$this->mailDispatchService->create($groupIds,$to,$recipientFingerprint,$dispatchToken,[
-					'smtpAccountId'=>(int)$smtpAccountId,'subject'=>$subject,'body'=>$body,'bodyHtml'=>$bodyHtml,'private'=>in_array($private,['1','true'],true),
+					'priority'=>$priority,'smtpAccountId'=>(int)$smtpAccountId,'subject'=>$subject,'body'=>$body,'bodyHtml'=>$bodyHtml,'private'=>in_array($private,['1','true'],true),
 				],$this->collectMailAttachments($mailAttachmentPaths,$replyToStoragePath,$forwardAttachmentIndexes,$collectionPreparationSelections),$scheduledAt);
 				$this->invalidateViewCacheForCurrentUser();return new JSONResponse($result);
 			} catch (\RuntimeException $e) {return new JSONResponse(['created'=>false,'message'=>$e->getMessage()],400);}
@@ -867,7 +874,7 @@ class PageController extends Controller {
 
 		if ($scheduledAt !== '') {
 			try {
-				$draft = compact('replyToStoragePath', 'smtpAccountId', 'to', 'cc', 'bcc', 'subject', 'body', 'bodyHtml', 'inReplyTo', 'referencesHeader', 'contactUid', 'secondaryContactUid');
+				$draft = compact('priority', 'replyToStoragePath', 'smtpAccountId', 'to', 'cc', 'bcc', 'subject', 'body', 'bodyHtml', 'inReplyTo', 'referencesHeader', 'contactUid', 'secondaryContactUid');
 				$draft['private'] = in_array(strtolower(trim($private)), ['1', 'true', 'yes', 'on'], true);
 				$result = $this->mailDispatchService->scheduleMessage($dispatchToken, $draft,
 					$this->collectMailAttachments($mailAttachmentPaths, $replyToStoragePath, $forwardAttachmentIndexes, $collectionPreparationSelections), $scheduledAt);
@@ -893,6 +900,8 @@ class PageController extends Controller {
 			$secondaryContactUid,
 			in_array(strtolower(trim($private)), ['1', 'true', 'yes', 'on'], true),
 			$this->collectMailAttachments($mailAttachmentPaths, $replyToStoragePath, $forwardAttachmentIndexes, $collectionPreparationSelections),
+			null,
+			$priority,
 		);
 		if ((bool)($result['created'] ?? false)) {
 			$this->invalidateViewCacheForCurrentUser();

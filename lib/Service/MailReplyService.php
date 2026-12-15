@@ -150,6 +150,7 @@ class MailReplyService {
 		bool $private = false,
 		array $attachments = [],
 		?int $dispatchId = null,
+		string $priority = 'normal',
 	): array {
 		$account = $this->imapAccountService->getSmtpAccountForCurrentUser($smtpAccountId);
 		if (!$account instanceof ImapAccount) {
@@ -177,7 +178,7 @@ class MailReplyService {
 		$messageId = $this->buildMessageId($fromAddress);
 		try {
 			$mailAttachments = $this->resolveOutgoingAttachments($attachments);
-			$rawMail = $this->buildOutgoingMailContent($account, $toRecipients, $ccRecipients, $bccRecipients, $subject, $body, $bodyHtml, $messageId, $inReplyTo, $referencesHeader, $now, $mailAttachments);
+			$rawMail = $this->buildOutgoingMailContent($account, $toRecipients, $ccRecipients, $bccRecipients, $subject, $body, $bodyHtml, $messageId, $inReplyTo, $referencesHeader, $now, $mailAttachments, $priority);
 		} catch (RuntimeException $exception) {
 			return [
 				'sent' => false,
@@ -260,6 +261,7 @@ class MailReplyService {
 			'',
 			$now,
 			$this->resolveOutgoingAttachments($attachments),
+			(string)($draft['priority'] ?? 'normal'),
 		);
 		$r = $this->mailReferenceService->importRawMailContent(
 			$raw,
@@ -469,12 +471,19 @@ class MailReplyService {
 		return (int)($accounts[0]['id'] ?? 0);
 	}
 
+	public static function validatePriority(string $priority): void {
+		if (!in_array($priority, ['normal', 'high', 'low'], true)) {
+			throw new RuntimeException('Bitte eine gültige Dringlichkeit wählen.');
+		}
+	}
+
 	/**
 	 * @param list<string> $to
 	 * @param list<string> $cc
 	 * @param list<string> $bcc
 	 */
-	private function buildOutgoingMailContent(ImapAccount $account, array $to, array $cc, array $bcc, string $subject, string $body, string $bodyHtml, string $messageId, string $inReplyTo, string $referencesHeader, DateTimeImmutable $date, array $attachments = []): string {
+	private function buildOutgoingMailContent(ImapAccount $account, array $to, array $cc, array $bcc, string $subject, string $body, string $bodyHtml, string $messageId, string $inReplyTo, string $referencesHeader, DateTimeImmutable $date, array $attachments = [], string $priority = 'normal'): string {
+		self::validatePriority($priority);
 		$from = $this->formatAddressHeader(trim((string)$account->getEmailAddress()), trim((string)$account->getSenderName()));
 		$inlineImages = [];
 		$sanitizedHtml = $this->sanitizeOutgoingHtmlBody($bodyHtml, $body, $inlineImages);
@@ -490,6 +499,8 @@ class MailReplyService {
 			'Message-ID' => $messageId,
 			'MIME-Version' => '1.0',
 		];
+		$headers['Importance'] = $priority;
+		$headers['X-Priority'] = ['high' => '1', 'normal' => '3', 'low' => '5'][$priority];
 		if ($cc !== []) {
 			$headers['Cc'] = implode(', ', $cc);
 		}

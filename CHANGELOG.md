@@ -1,5 +1,12 @@
 # Change history
 
+## 0.8.49 — mail composer layout and priority, 2026-12-15
+
+- Order the composer as sender, recipients, subject, message, text block, attachments and sending options; place contact groups below the To field.
+- Collapse the optional sending date behind a clickable triangle and line, while keeping any selected date visible when collapsed.
+- Add Normal, High and Low priority beside scheduling and retain it in immediate, scheduled and group messages.
+- Not a signed App Store release.
+
 ## 0.8.48 — fixed scheduling boundaries, 2026-12-14
 
 - Use the same five-minute eligibility boundary for the dedicated scheduler, Nextcloud cron and manual processing requests.
