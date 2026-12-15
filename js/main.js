@@ -5225,7 +5225,9 @@
             mailDialogRetryButton.disabled = !canRetry;
         }
         if (mailDialogArchivedDeleteButton) {
-            const canDeleteArchived = !isImap && ((mailEntry?.storagePath || '').trim() !== '');
+            const canDeleteArchived = !isImap && ((mailEntry?.storagePath || '').trim() !== '')
+                && (!mailEntry?.dispatchId || mailEntry.canDeleteDispatch);
+            mailDialogArchivedDeleteButton.textContent = mailEntry?.dispatchId ? 'Unversendete Mail vollständig löschen' : 'Archivierte Mail löschen';
             mailDialogArchivedDeleteButton.hidden = !canDeleteArchived;
             mailDialogArchivedDeleteButton.disabled = !canDeleteArchived;
         }
@@ -6319,11 +6321,15 @@
 
     window.Team4AllRecipients?.init({
         compose: recipientGroups => openNewMailDialog({ recipientGroups }),
+        dispatchDeleted: payload => removeDeletedDispatch(payload),
         dispatchUpdated: dispatch => {
             currentMails.forEach(mail => {
                 if (Number(mail.dispatchId) !== Number(dispatch.id)) return;
                 const item = dispatch.items.find(entry => entry.storage_path === mail.storagePath);
-                mail.deliveryStatus = item ? item.state : (dispatch.state !== 'complete' ? 'queued'
+                mail.dispatchState = dispatch.state;
+                mail.scheduledAt = dispatch.due_at;
+                mail.canDeleteDispatch = dispatch.canDelete;
+                mail.deliveryStatus = ['scheduled', 'cancelled', 'deleting', 'delete_failed'].includes(dispatch.state) ? dispatch.state : item ? item.state : (dispatch.state !== 'complete' ? 'queued'
                     : dispatch.items.every(entry => entry.state === 'submitted') ? 'submitted' : 'partial');
             });
             renderMails(currentMails, currentMailListKind);
@@ -6498,6 +6504,15 @@
         const updateEntry = (entry) => getMailKey(entry) === mailKey ? { ...entry, ...mailEntry } : entry;
         currentMails = currentMails.map(updateEntry);
         unassignedMails = unassignedMails.map(updateEntry);
+    };
+
+    const removeDeletedDispatch = payload => {
+        const matching = [...currentMails, ...unassignedMails].filter(mail => Number(mail.dispatchId) === Number(payload.dispatchId));
+        matching.forEach(removeMailFromCollections);
+        if (Number(activeMailDialogState?.mailEntry?.dispatchId) === Number(payload.dispatchId)) closeMailDialog();
+        renderMails(currentMails, currentMailListKind);
+        void loadCollectionBasket().catch(console.error);
+        void loadFavorites().catch(console.error);
     };
 
     const removeMailFromCollections = (mailEntry) => {
@@ -6785,8 +6800,8 @@
             actions.className = 'team4all-document-list__assignment team4all-mail-list__actions';
             if (currentMailListKind === 'imap') {
                 actions.textContent = 'IMAP';
-            } else if (mailEntry?.dispatchId && ['queued', 'sending', 'uncertain', 'partial', 'blocked', 'cancelled'].includes(mailEntry.deliveryStatus)) {
-                actions.textContent = { queued: 'wartet', sending: 'Versand läuft', uncertain: 'Ausgang unklar', partial: 'Nachweis prüfen', blocked: 'angehalten', cancelled: 'zurückgenommen' }[mailEntry.deliveryStatus];
+            } else if (mailEntry?.dispatchId && ['scheduled', 'queued', 'sending', 'uncertain', 'partial', 'blocked', 'cancelled', 'deleting', 'delete_failed'].includes(mailEntry.deliveryStatus)) {
+                actions.textContent = { scheduled: 'terminiert', deleting: 'Löschung läuft', delete_failed: 'Löschung wiederholen', queued: 'wartet', sending: 'Versand läuft', uncertain: 'Ausgang unklar', partial: 'Nachweis prüfen', blocked: 'angehalten', cancelled: 'zurückgenommen' }[mailEntry.deliveryStatus];
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'failed') {
                 actions.textContent = 'Fehler';
             } else if (mailEntry?.direction === 'outgoing' && mailEntry?.deliveryStatus === 'submitted') {
@@ -6795,6 +6810,19 @@
                 actions.textContent = 'gesendet';
             } else {
                 actions.textContent = mailEntry?.sourceType === 'imap' ? 'IMAP' : 'Datei';
+            }
+            if (mailEntry.deliveryStatus === 'scheduled' && mailEntry.scheduledAt) {
+                actions.title = 'Versandtermin: ' + new Date(Number(mailEntry.scheduledAt) * 1000).toLocaleString();
+            }
+            if (mailEntry.canDeleteDispatch && currentMailListKind !== 'imap') {
+                const remove = document.createElement('button');
+                remove.type = 'button'; remove.textContent = 'löschen';
+                remove.title = 'Unversendete Mail einschließlich Versandauftrag vollständig löschen';
+                remove.addEventListener('click', event => {
+                    event.stopPropagation();
+                    void deleteArchivedMail(mailEntry).catch(error => window.alert(error.message));
+                });
+                actions.append(document.createElement('br'), remove);
             }
             item.appendChild(actions);
             mailsList.appendChild(item);
@@ -7212,7 +7240,10 @@
         if (candidates.length === 0) {
             throw new Error('Der Löschendpunkt für archivierte Mails ist nicht verfügbar.');
         }
-        if (!window.confirm('Diese archivierte Mail wirklich aus dem Team4All-Dateispeicher löschen?')) {
+        const confirmation = mailEntry?.dispatchId
+            ? 'Diese unversendete Mail samt Versandauftrag, zugehörigen Einzelmails und Archivdateien vollständig löschen? Sie wird dann nicht mehr versandt.'
+            : 'Diese archivierte Mail wirklich aus dem Team4All-Dateispeicher löschen?';
+        if (!window.confirm(confirmation)) {
             return false;
         }
         const storagePath = (mailEntry?.storagePath || '').trim();
@@ -7260,7 +7291,8 @@
         if (!payload?.deleted) {
             throw new Error(lastMessage || `Archivierte Mail konnte nicht gelöscht werden (${lastStatus || 404}).`);
         }
-        removeMailFromCollections(mailEntry);
+        if (payload.dispatchId) removeDeletedDispatch(payload);
+        else removeMailFromCollections(mailEntry);
         renderMails(currentMails, currentMailListKind);
         return true;
     };

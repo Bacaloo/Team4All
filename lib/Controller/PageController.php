@@ -1031,7 +1031,14 @@ class PageController extends Controller {
 			], Http::STATUS_FORBIDDEN);
 		}
 
-		$result = $this->mailReferenceService->deleteArchivedMail($storagePath);
+		$reference = $this->mailReferenceService->findVisibleMailReferenceByStoragePath($storagePath);
+		try {
+			$result = $reference?->getDispatchId()
+				? $this->mailDispatchService->deleteUnsent((int)$reference->getDispatchId())
+				: $this->mailReferenceService->deleteArchivedMail($storagePath);
+		} catch (\RuntimeException $e) {
+			return new JSONResponse(['deleted' => false, 'message' => $e->getMessage()], Http::STATUS_BAD_REQUEST);
+		}
 		if ((bool)($result['deleted'] ?? false)) {
 			$this->invalidateViewCacheForCurrentUser();
 			return new JSONResponse($result, Http::STATUS_OK);

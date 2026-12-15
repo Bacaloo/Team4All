@@ -13,6 +13,7 @@ return [
 		['name' => 'recipientGroup#preview', 'url' => '/recipient-groups/preview', 'verb' => 'POST'],
 		['name' => 'recipientGroup#dispatch', 'url' => '/recipient-groups/dispatch', 'verb' => 'GET'],
 		['name' => 'recipientGroup#recent', 'url' => '/recipient-groups/dispatches', 'verb' => 'GET'],
+		['name' => 'recipientGroup#deleteDispatch', 'url' => '/recipient-groups/dispatch/delete', 'verb' => 'POST'],
 		['name' => 'recipientGroup#cancel', 'url' => '/recipient-groups/cancel', 'verb' => 'POST'],
 		['name' => 'recipientGroup#process', 'url' => '/recipient-groups/process', 'verb' => 'POST'],
 		['name' => 'noteImage#index', 'url' => '/note/images', 'verb' => 'GET'],

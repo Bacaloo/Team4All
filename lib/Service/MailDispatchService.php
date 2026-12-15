@@ -262,6 +262,9 @@ class MailDispatchService
 			$this->access->canCurrentUserAccess(
 				AppAccessService::SCOPE_DOCUMENTS_ASSIGN,
 			);
+		$d['deleteBlockReason'] = MailDispatchPolicy::deletionBlockReason($d);
+		$d['canDelete'] = $d['owner_uid'] === $this->owner() && $d['deleteBlockReason'] === ''
+			&& $this->access->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_DELETE);
 		$d['canCancel'] = $d['canProcess'] && $d['state'] === 'scheduled';
 		$d['canProcess'] = $d['canProcess'] && ($d['due_at'] === null || (int)$d['due_at'] <= $this->schedule->dueCutoff());
 		return $d;
@@ -490,19 +493,75 @@ class MailDispatchService
 		if (!$d['canCancel']) { throw new RuntimeException('Dieser geplante Versand kann nicht zurückgenommen werden.'); }
 		$q = $this->db->getQueryBuilder();
 		$changed = $q->update('team4all_dispatch')
-			->set('state', $q->createNamedParameter('cancelled'))
+			->set('state', $q->createNamedParameter('cancelling'))
 			->set('updated_at', $q->createNamedParameter(time()))
 			->where($q->expr()->eq('id', $q->createNamedParameter($id)))
 			->andWhere($q->expr()->eq('state', $q->createNamedParameter('scheduled')))->executeStatement();
 		if (!$changed) { throw new RuntimeException('Der Versand hat bereits begonnen.'); }
-		foreach ($d['items'] as $item) {
-			$this->update('team4all_dispatch_item', (int)$item['id'], ['state' => 'cancelled']);
-			$this->archive->updateMailDeliveryStatus($item['storage_path'], 'cancelled');
+		try {
+			foreach ($d['items'] as $item) {
+				$this->update('team4all_dispatch_item', (int)$item['id'], ['state' => 'cancelled']);
+				$this->archive->updateMailDeliveryStatus($item['storage_path'], 'cancelled');
+			}
+			$this->archive->updateMailDeliveryStatus($d['main_path'], 'cancelled');
+			$this->receipt($id, 'cancelled');
+			$this->update('team4all_dispatch', $id, ['state' => 'cancelled', 'updated_at' => time()]);
+		} catch (Throwable $e) {
+			$this->update('team4all_dispatch', $id, ['state' => 'blocked']);
+			throw $e;
 		}
-		$this->archive->updateMailDeliveryStatus($d['main_path'], 'cancelled');
-		$this->receipt($id);
 		$this->viewCache->bumpDocumentRevision();
 		return $this->get($id);
+	}
+
+	/** Atomically exclude SMTP before removing the complete unsent dispatch. */
+	public function deleteUnsent(int $id): array {
+		$d = $this->get($id);
+		if (!$d['canDelete']) throw new RuntimeException($d['deleteBlockReason'] ?: 'Nur der Absender mit Löschberechtigung darf diesen Versand löschen.');
+		$q = $this->db->getQueryBuilder();
+		$changed = $q->update('team4all_dispatch')
+			->set('state', $q->createNamedParameter('deleting'))
+			->set('updated_at', $q->createNamedParameter(time()))
+			->where($q->expr()->eq('id', $q->createNamedParameter($id)))
+			->andWhere($q->expr()->eq('state', $q->createNamedParameter($d['state'])))
+			->andWhere($q->expr()->eq('updated_at', $q->createNamedParameter((int)$d['updated_at'])))->executeStatement();
+		if (!$changed) throw new RuntimeException('Der Versandstatus hat sich geändert. Bitte erneut prüfen.');
+		// Recheck after the claim: a worker might have completed between the read and CAS.
+		$claimed = $this->get($id);
+		$claimed['state'] = 'delete_failed';
+		if (MailDispatchPolicy::deletionBlockReason($claimed) !== '') {
+			$this->update('team4all_dispatch', $id, ['state' => $d['state']]);
+			throw new RuntimeException('Der Versand hat inzwischen begonnen.');
+		}
+		try {
+			$references = $this->archive->deleteUnsentDispatchFiles($id);
+			$this->db->beginTransaction();
+			try {
+				foreach ($references as $reference) {
+					foreach (['team4all_favorite', 'team4all_collection_item'] as $table) {
+						$q = $this->db->getQueryBuilder();
+						$q->delete($table)->where($q->expr()->eq('source_key', $q->createNamedParameter($reference['favoriteKey'])))->executeStatement();
+					}
+					$q = $this->db->getQueryBuilder();
+					$q->delete('team4all_collection_item')->where($q->expr()->eq('source_storage_path', $q->createNamedParameter($reference['storagePath'])))->executeStatement();
+					$q = $this->db->getQueryBuilder();
+					$q->update('team4all_mail_reference')->set('reply_to_storage_path', $q->createNamedParameter(null))
+						->where($q->expr()->eq('reply_to_storage_path', $q->createNamedParameter($reference['storagePath'])))->executeStatement();
+				}
+				foreach (['team4all_mail_reference' => 'dispatch_id', 'team4all_dispatch_item' => 'dispatch_id', 'team4all_dispatch' => 'id'] as $table => $column) {
+					$q = $this->db->getQueryBuilder();
+					$q->delete($table)->where($q->expr()->eq($column, $q->createNamedParameter($id)))->executeStatement();
+				}
+				$this->db->commit();
+			} catch (Throwable $e) { $this->db->rollBack(); throw $e; }
+		} catch (Throwable $e) {
+			// Never put a partly removed dispatch back into the sending queue.
+			$this->update('team4all_dispatch', $id, ['state' => 'delete_failed', 'updated_at' => time()]);
+			$this->viewCache->bumpDocumentRevision();
+			throw new RuntimeException('Löschung nicht abgeschlossen; der Versand bleibt angehalten. Erneut löschen: ' . $e->getMessage(), 0, $e);
+		}
+		$this->viewCache->bumpDocumentRevision();
+		return ['deleted' => true, 'dispatchId' => $id, 'storagePaths' => array_column($references, 'storagePath')];
 	}
 
 	public function work(): array

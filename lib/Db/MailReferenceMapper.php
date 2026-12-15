@@ -133,6 +133,24 @@ class MailReferenceMapper extends QBMapper {
 		}
 	}
 
+	/** Read the authoritative queue state; archived metadata can lag behind a worker. */
+	public function findDispatch(int $id): ?array {
+		$q = $this->db->getQueryBuilder();
+		$d = $q->select('*')->from('team4all_dispatch')->where($q->expr()->eq('id', $q->createNamedParameter($id)))->executeQuery()->fetch();
+		if (!$d) return null;
+		$d['snapshot'] = json_decode($d['snapshot'], true, 512, JSON_THROW_ON_ERROR);
+		$q = $this->db->getQueryBuilder();
+		$d['items'] = $q->select('*')->from('team4all_dispatch_item')->where($q->expr()->eq('dispatch_id', $q->createNamedParameter($id)))->executeQuery()->fetchAll();
+		return $d;
+	}
+
+	/** @return list<MailReference> */
+	public function findByDispatchId(int $id): array {
+		$q = $this->db->getQueryBuilder();
+		$q->select('*')->from($this->getTableName())->where($q->expr()->eq('dispatch_id', $q->createNamedParameter($id)));
+		return $this->findEntities($q);
+	}
+
 	private function addMailVisibilityCondition(IQueryBuilder $qb, string $currentUserUid, bool $includePrivate): void {
 		if ($includePrivate) {
 			return;

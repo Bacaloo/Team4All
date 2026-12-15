@@ -358,7 +358,10 @@
         select.disabled = false;
     };
     const stateLabels = {
-        scheduled: 'geplant',
+        scheduled: 'terminiert',
+        cancelling: 'Wird zurückgenommen',
+        deleting: 'Löschung läuft',
+        delete_failed: 'Löschung nicht abgeschlossen – erneut löschen',
         cancelled: 'zurückgenommen',
         queued: 'Wartet',
         sending: 'Wird versendet / Ausgang noch unbestätigt',
@@ -485,6 +488,14 @@
                 recipientTable(p.items),
             );
             if (p.due_at) content.append(el('p', 'Geplanter Versand: ' + new Date(Number(p.due_at) * 1000).toLocaleString() + ' · Prüfung alle fünf Minuten.'));
+            if (p.canDelete) content.append(button('Unversendete Mail vollständig löschen', async () => {
+                if (!window.confirm('Unversendete Mail samt Versandauftrag, Einzelmails und Archivdateien vollständig löschen?')) return;
+                clearTimeout(timer);
+                const result = await request('/dispatch/delete', { id: Number(id) });
+                d.close();
+                hooks.dispatchDeleted?.(result);
+            }));
+            else if (p.deleteBlockReason) content.append(el('p', 'Löschen nicht möglich: ' + p.deleteBlockReason));
             if (p.canCancel) content.append(button('Geplanten Versand zurücknehmen', async () => {
                 if (!window.confirm('Geplanten Versand zurücknehmen? Die archivierte Mail bleibt erhalten.')) return;
                 await request('/cancel', { id: Number(id) });
@@ -527,7 +538,7 @@
             }
             if (
                 d.open &&
-                ['ready', 'scheduled', 'processing', 'recovering', 'preparing'].includes(
+                ['ready', 'scheduled', 'processing', 'recovering', 'preparing', 'cancelling', 'deleting'].includes(
                     p.state,
                 )
             )

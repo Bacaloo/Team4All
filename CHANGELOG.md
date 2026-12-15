@@ -1,5 +1,13 @@
 # Change history
 
+## 0.8.50 — remove unsent mail, 2026-12-15
+
+- Show scheduled messages as `terminiert` using the authoritative dispatch state.
+- Allow senders with deletion permission to remove a wholly unsent dispatch, including its message files, previews, receipts, favorites and collection references.
+- Protect messages that are being submitted, already submitted or have an uncertain outcome; retain partly sent groups together.
+- Exclude delivery during deletion and allow interrupted file cleanup to be resumed safely.
+- Not a signed App Store release.
+
 ## 0.8.49 — mail composer layout and priority, 2026-12-15
 
 - Order the composer as sender, recipients, subject, message, text block, attachments and sending options; place contact groups below the To field.

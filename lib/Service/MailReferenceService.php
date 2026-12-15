@@ -837,6 +837,42 @@ class MailReferenceService {
 		];
 	}
 
+	/** Delete only files belonging to an already exclusively claimed dispatch.
+	 * Keep references until all files are gone, so an interrupted deletion can resume.
+	 * @return list<array{storagePath:string,favoriteKey:string}>
+	 */
+	public function deleteUnsentDispatchFiles(int $id): array {
+		$d = $this->mailReferenceMapper->findDispatch($id);
+		if (!$d || $d['state'] !== 'deleting' || $d['owner_uid'] !== $this->getCurrentUserUid()
+			|| !$this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_DELETE)) {
+			throw new \RuntimeException('Keine Berechtigung zur Löschung dieses Versandauftrags.');
+		}
+		$folder = $this->teamFolderProvisioningService->getEmailsFolderForUserContext();
+		if (!$folder instanceof Folder) throw new \RuntimeException('Mailordner nicht zugänglich.');
+		$references = $this->mailReferenceMapper->findByDispatchId($id);
+		$paths = array_merge([$d['main_path']], array_column($d['items'], 'storage_path'));
+		$result = [];
+		foreach ($references as $reference) {
+			if (!$this->canCurrentUserSeeMail($reference)) throw new \RuntimeException('Eine zugehörige Mail ist nicht zugänglich.');
+			$paths[] = $reference->getStoragePath();
+			$result[] = ['storagePath' => $reference->getStoragePath(), 'favoriteKey' => FavoriteService::mailKey((string)$reference->getMessageId(), $reference->getStoragePath())];
+		}
+		$files = [];
+		foreach (array_unique($paths) as $path) {
+			if ($path === '') continue;
+			if ($this->normalizeStoragePath($path) !== $path || !preg_match('/\.eml$/i', $path)) throw new \RuntimeException('Ungültiger Mailpfad.');
+			$stem = substr($path, 0, -4);
+			foreach (['.eml', '.pdf', '.versand.json', '.versand.txt'] as $suffix) {
+				if (!$folder->nodeExists($stem . $suffix)) continue;
+				$node = $folder->get($stem . $suffix);
+				if (!$node instanceof File || !$node->isDeletable()) throw new \RuntimeException('Eine zugehörige Datei kann nicht gelöscht werden.');
+				$files[] = $node;
+			}
+		}
+		foreach ($files as $file) $file->delete();
+		return $result;
+	}
+
 	private function ensureMailPreviewPdf(Folder $emailsFolder, MailReference $mailReference): ?File {
 		$mailFile = $this->findMailFile($emailsFolder, $mailReference);
 		if (!$mailFile instanceof File) {
@@ -1760,6 +1796,10 @@ class MailReferenceService {
 	 */
 	private function toPayload(MailReference $mailReference, bool $includePreview = true): array {
 		$subject = trim((string)$mailReference->getSubject());
+		$dispatch = $mailReference->getDispatchId() ? $this->mailReferenceMapper->findDispatch((int)$mailReference->getDispatchId()) : null;
+		$deleteReason = $dispatch ? MailDispatchPolicy::deletionBlockReason($dispatch) : '';
+		$canDelete = $dispatch && $deleteReason === '' && $dispatch['owner_uid'] === $this->getCurrentUserUid()
+			&& $this->appAccessService->canCurrentUserAccess(AppAccessService::SCOPE_DOCUMENTS_DELETE);
 		return [
 			'favoriteKey' => FavoriteService::mailKey((string)$mailReference->getMessageId(), $mailReference->getStoragePath()),
 			'contactUid' => $mailReference->getContactUid(),
@@ -1767,6 +1807,10 @@ class MailReferenceService {
 			'fileName' => $mailReference->getFileName(),
 			'storagePath' => $mailReference->getStoragePath(),
 			'dispatchId' => $mailReference->getDispatchId(),
+			'dispatchState' => $dispatch['state'] ?? null,
+			'scheduledAt' => $dispatch['due_at'] ?? null,
+			'canDeleteDispatch' => (bool)$canDelete,
+			'deleteBlockReason' => $deleteReason,
 			'subject' => $subject !== '' ? $subject : $mailReference->getFileName(),
 			'note' => trim((string)$mailReference->getNote()),
 			'from' => trim((string)$mailReference->getMailFrom()),
@@ -1778,7 +1822,7 @@ class MailReferenceService {
 			'referencesHeader' => trim((string)$mailReference->getReferencesHeader()),
 			'replyToStoragePath' => trim((string)$mailReference->getReplyToStoragePath()),
 			'smtpAccountId' => (int)($mailReference->getSmtpAccountId() ?? 0),
-			'deliveryStatus' => trim((string)$mailReference->getDeliveryStatus()),
+			'deliveryStatus' => $dispatch ? MailDispatchPolicy::deliveryStatus($dispatch, $mailReference->getStoragePath()) : trim((string)$mailReference->getDeliveryStatus()),
 			'deliveryError' => trim((string)$mailReference->getDeliveryError()),
 			'deliveryAttemptedAt' => $mailReference->getDeliveryAttemptedAt()?->format(DATE_ATOM),
 			'sourceType' => $mailReference->getSourceType(),

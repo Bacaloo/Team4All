@@ -29,7 +29,7 @@ Each generated message has exactly one envelope recipient and one To address, wi
 
 Open **Versandnachweise**, or the receipt button beside an archived group message, to see historical recipient names, addresses, timestamps and outcomes. The latest 100 visible dispatches appear in the general list. The archive stores a summary and individual EML files, plus internal `.versand.txt` and `.versand.json` receipts. Individual receipts point to the full summary receipt. These files inherit the mail folder's existing file permissions. They are never sent as attachments. Group renaming, membership changes and deletion do not rewrite old recipient snapshots.
 
-Prepared dispatches continue through Nextcloud background jobs after the browser is closed. Configure background jobs and a working sender SMTP account. “An Mailserver übergeben” means SMTP acceptance, not proof of inbox delivery. The sender can explicitly retry definite failures. Ambiguous outcomes after a connection loss or interrupted worker are not automatically repeated. Individual archive deletion is blocked for group-dispatch messages in this initial version to preserve the connected evidence; deleting an entire dispatch is not yet available.
+Prepared dispatches continue through Nextcloud background jobs after the browser is closed. Configure background jobs and a working sender SMTP account. “An Mailserver übergeben” means SMTP acceptance, not proof of inbox delivery. The sender can explicitly retry definite failures. Ambiguous outcomes after a connection loss or interrupted worker are not automatically repeated. Individual archive deletion remains blocked for group messages to preserve their connected evidence. A wholly unsent dispatch can be removed as one operation; see below.
 
 
 ## Scheduled mail
@@ -40,6 +40,13 @@ The message, recipients and attachments are archived when the plan is saved. Del
 
 Administrators must configure server-side background processing. The Nextcloud job checks eligible work with a 300-second interval. For a fixed five-minute cadence independent of the general job queue, schedule `php occ team4all:mail-dispatch` as the Nextcloud web-service user at minutes 00, 05, 10 and so on. The command processes all due and overdue dispatches; duplicate workers share the same database claims. For example, a chosen time of 10:27 is handled by the next run at 10:30. Server downtime delays delivery until processing resumes.
 
-The sender must remain enabled and retain permission to send using the configured SMTP account. Delivery errors and ambiguous outcomes appear in the receipt. Ambiguous submissions are not retried automatically. Scheduled and group-dispatch messages retain their connected archive evidence; per-message archive deletion remains blocked.
+The sender must remain enabled and retain permission to send using the configured SMTP account. Delivery errors and ambiguous outcomes appear in the receipt. Ambiguous submissions are not retried automatically. Sent or partly sent group dispatches retain their connected archive evidence. Individual group messages cannot be removed separately.
 
 The **Dringlichkeit** selector beside scheduling offers **Normal** (default), **Hoch** and **Niedrig**. This marks the priority of immediate, scheduled and group messages; the receiving mail application controls how it displays that priority. Priority does not change the sending date. A new draft starts with normal priority and an empty, collapsed schedule.
+
+
+## Deleting unsent mail
+
+Scheduled messages appear as **terminiert** in the mail list. The sender, with document deletion permission, can use **löschen** in that list or **Unversendete Mail vollständig löschen** in the message or dispatch dialog. Confirming removes the whole unsent dispatch, including any individual group messages, stored attachments within the mail, PDF previews and internal receipts. Associated favorites and collection references are removed too.
+
+This also applies to withdrawn plans and definite failures. Deletion is blocked while processing is active, after any message has been submitted, or when an SMTP outcome is uncertain. The server checks again when deletion is requested. If file cleanup is interrupted, delivery stays stopped and deletion can be retried. Separately saved source attachments, independent exports and backups are unaffected; Nextcloud file-retention and trash settings still apply.

@@ -118,4 +118,9 @@ class RecipientGroupController extends Controller
 		return $this->respond(fn() => $this->dispatch->cancel($id));
 	}
 
+	#[NoAdminRequired]
+	public function deleteDispatch(int $id): JSONResponse {
+		return $this->respond(fn() => $this->dispatch->deleteUnsent($id));
+	}
+
 }
