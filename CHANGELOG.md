@@ -1,5 +1,12 @@
 # Change history
 
+## 0.8.51 — mail transfer progress, 2026-12-17
+
+- Lock the page with a visible progress message while a confirmed mail transfer or assignment is running.
+- Prevent repeated confirmations and accidental dialog dismissal during the request.
+- Release the page when processing finishes or reports an error, preserving entered values after a failed request.
+- Not a signed App Store release.
+
 ## 0.8.50 — remove unsent mail, 2026-12-15
 
 - Show scheduled messages as `terminiert` using the authoritative dispatch state.
