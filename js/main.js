@@ -346,6 +346,8 @@
     let activeMailContactUid = '';
     let activeMailContactUids = [];
     let activeMailDialogState = null;
+    let mailDialogSavePending = false;
+    let mailSaveProgress = null;
     let activeMailContactSuggestionRequestId = 0;
     let activeMailAttachmentDialogState = null;
     let activeMailReplyState = null;
@@ -892,6 +894,7 @@
                 .filter((entry) => entry !== null);
             if (requestId !== activeMailContactSuggestionRequestId
                 || !activeMailDialogState
+                || mailDialogSavePending
                 || getMailKey(activeMailDialogState.mailEntry || {}) !== mailKey) {
                 return;
             }
@@ -1119,8 +1122,8 @@
         }
     };
 
-    const closeMailDialog = () => {
-        if (!mailDialog) {
+    const closeMailDialog = (afterSave = false) => {
+        if (!mailDialog || (mailDialogSavePending && !afterSave)) {
             return;
         }
 
@@ -2065,6 +2068,11 @@
 
     const updateMailDialogConfirmState = () => {
         if (!mailDialogConfirmButton || !activeMailDialogState) {
+            return;
+        }
+
+        if (mailDialogSavePending) {
+            mailDialogConfirmButton.disabled = true;
             return;
         }
 
@@ -5122,7 +5130,7 @@
     };
 
     const openMailDialog = (mailEntry, listKind = currentMailListKind || 'archive') => {
-        if (!mailDialog || !mailDialogTitle || !mailDialogSearch || !mailDialogLabel) {
+        if (mailDialogSavePending || !mailDialog || !mailDialogTitle || !mailDialogSearch || !mailDialogLabel) {
             return;
         }
 
@@ -6634,39 +6642,93 @@
         }
     };
 
-    const confirmMailDialog = async () => {
-        if (!activeMailDialogState) {
-            return;
+    const setMailDialogSavePending = (pending, isImap = false) => {
+        mailDialogSavePending = pending;
+        mailDialog?.setAttribute('aria-busy', String(pending));
+        if (mailDialog) mailDialog.inert = pending;
+        if (pending) {
+            mailDialogConfirmButton.disabled = true;
+            mailSaveProgress = document.createElement('dialog');
+            mailSaveProgress.id = 'team4all-mail-save-progress';
+            mailSaveProgress.className = 'team4all-mail-save-progress';
+            mailSaveProgress.setAttribute('aria-labelledby', 'team4all-mail-save-progress-title');
+            mailSaveProgress.setAttribute('aria-describedby', 'team4all-mail-save-progress-copy');
+            mailSaveProgress.setAttribute('aria-modal', 'true');
+            mailSaveProgress.tabIndex = -1;
+            const surface = document.createElement('div');
+            surface.className = 'team4all-mail-save-progress__surface';
+            const spinner = document.createElement('span');
+            spinner.className = 'team4all-mail-save-progress__spinner';
+            spinner.setAttribute('aria-hidden', 'true');
+            const title = document.createElement('strong');
+            title.id = 'team4all-mail-save-progress-title';
+            title.setAttribute('role', 'status');
+            title.textContent = isImap ? 'Mail wird übernommen …' : 'Mail-Zuordnung wird gespeichert …';
+            const copy = document.createElement('p');
+            copy.id = 'team4all-mail-save-progress-copy';
+            copy.textContent = 'Bitte warten. Bei großen Mails und Anhängen kann dies etwas dauern.';
+            surface.append(spinner, title, copy);
+            mailSaveProgress.append(surface);
+            // Escape must not suggest a server-side cancellation that did not occur.
+            mailSaveProgress.addEventListener('cancel', event => event.preventDefault());
+            document.body.append(mailSaveProgress);
+            if (typeof mailSaveProgress.showModal === 'function') mailSaveProgress.showModal();
+            else mailSaveProgress.setAttribute('open', '');
+            mailSaveProgress.focus();
+        } else {
+            if (mailSaveProgress?.open && typeof mailSaveProgress.close === 'function') mailSaveProgress.close();
+            mailSaveProgress?.remove();
+            mailSaveProgress = null;
+            updateMailDialogConfirmState();
+            if (mailDialog && !mailDialog.hidden) mailDialogConfirmButton?.focus();
         }
+    };
+
+    // Also reject queued/programmatic clicks and keyboard handlers behind the modal.
+    document.addEventListener('click', event => {
+        if (!mailDialogSavePending) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+    document.addEventListener('keydown', event => {
+        if (!mailDialogSavePending || event.ctrlKey || event.metaKey) return;
+        event.preventDefault();
+        event.stopImmediatePropagation();
+    }, true);
+
+    const confirmMailDialog = async () => {
+        if (!activeMailDialogState || mailDialogSavePending) return;
 
         const mailEntry = activeMailDialogState.mailEntry || {};
         const contactUid = (activeMailDialogState.selectedContactUid || '').trim();
         const secondaryContactUid = (activeMailDialogState.selectedSecondaryContactUid || '').trim();
-        if (activeMailDialogState.listKind === 'imap') {
-            await archiveImapMail(mailEntry, {
-                contactUid,
-                secondaryContactUid,
-                private: Boolean(activeMailDialogState.selectedPrivate),
-                subject: mailDialogSubject ? mailDialogSubject.value : '',
-                note: mailDialogNote ? mailDialogNote.value : '',
-                reloadContact: false,
-            });
-            try {
-                await appendSenderEmailToPrimaryContactIfNeeded(contactUid);
-            } catch (error) {
-                window.alert(`Mail wurde archiviert, aber die Absenderadresse konnte nicht am Kontakt gespeichert werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
+        const isImap = activeMailDialogState.listKind === 'imap';
+        try {
+            // Set synchronously, before the first await: one confirmation, one request.
+            setMailDialogSavePending(true, isImap);
+            if (isImap) {
+                await archiveImapMail(mailEntry, {
+                    contactUid,
+                    secondaryContactUid,
+                    private: Boolean(activeMailDialogState.selectedPrivate),
+                    subject: mailDialogSubject ? mailDialogSubject.value : '',
+                    note: mailDialogNote ? mailDialogNote.value : '',
+                    reloadContact: false,
+                });
+                try {
+                    await appendSenderEmailToPrimaryContactIfNeeded(contactUid);
+                } catch (error) {
+                    window.alert(`Mail wurde archiviert, aber die Absenderadresse konnte nicht am Kontakt gespeichert werden: ${error instanceof Error ? error.message : 'Unbekannter Fehler'}`);
+                }
+            } else {
+                await assignExistingMail();
             }
-            closeMailDialog();
+            closeMailDialog(true);
             await activateAssignedMailContact(contactUid);
-            return;
+            if (!isImap) void refreshContactList().catch(console.error);
+        } finally {
+            setMailDialogSavePending(false);
         }
-
-        await assignExistingMail();
-        closeMailDialog();
-        await activateAssignedMailContact(contactUid);
-        void refreshContactList().catch((error) => {
-            console.error(error);
-        });
     };
 
     const appendImapMessagesLoadMoreControl = () => {

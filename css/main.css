@@ -2111,3 +2111,47 @@ body.team4all-collection-visible {
 .team4all-own-groups { min-width:0; display:flex; flex-direction:column; gap:8px; }
 .team4all-own-groups button { max-width:100%; white-space:normal; overflow-wrap:anywhere; }
 #team4all-mail-recipient-groups small { display:block; white-space:normal; }
+
+/* Full-page, top-layer progress shield for a confirmed mail transfer. */
+.team4all-mail-save-progress[open] {
+    position: fixed;
+    inset: 0;
+    z-index: 10000;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100vw;
+    height: 100vh;
+    max-width: none;
+    max-height: none;
+    margin: 0;
+    padding: 20px;
+    border: 0;
+    box-sizing: border-box;
+    background: rgba(15, 23, 42, 0.4);
+    color: var(--color-main-text, #1f2937);
+    cursor: progress;
+}
+.team4all-mail-save-progress::backdrop { background: transparent; }
+.team4all-mail-save-progress__surface {
+    width: min(440px, 100%);
+    padding: 28px;
+    border-radius: 18px;
+    background: var(--color-main-background, #fff);
+    box-shadow: 0 22px 50px rgba(15, 23, 42, 0.22);
+    text-align: center;
+}
+.team4all-mail-save-progress__surface strong { display: block; margin: 14px 0 8px; }
+.team4all-mail-save-progress__spinner {
+    display: inline-block;
+    width: 28px;
+    height: 28px;
+    border: 3px solid var(--color-border, #d1d5db);
+    border-top-color: var(--color-primary-element, #0082c9);
+    border-radius: 50%;
+    animation: team4all-mail-save-spin 1s linear infinite;
+}
+@keyframes team4all-mail-save-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+    .team4all-mail-save-progress__spinner { animation: none; }
+}
